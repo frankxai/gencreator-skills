@@ -113,6 +113,130 @@ ground. That is four entry points for one idea.
 **Recommendation:** let `be-ambitious` own the altitude/depth/range vocabulary, and reduce the other
 four to pointers. One ambition entry point, not five.
 
+## Resolved 2026-12-03 — first reduction
+
+| Cluster | Disposition | Action | Survivor |
+|---|---|---|---|
+| `arcanea-tdd` ×2 (`development/tdd`, `oss/tdd`) | Declined duplicate | Quarantined both | `tdd` |
+| `tdd-workflow` | Declined duplicate | Quarantined | `tdd` |
+| `intent-driven-development` | Superseded by `spec-spine` | Quarantined | `spec-spine` |
+| `spec-driven-development` (4 copies) | Absorbed as spine | No loose copy left; upstream stays as plugin (Claude/Codex/Grok) and router (OpenCode) | `spec-spine` |
+| `source-command-spec`, `feature-dev` | Not skills | 0 hits in the estate scan — they are commands, not `SKILL.md` entries | — |
+| OpenCode duplicate projections | Harness duplication | 5 removed from `~/.config/opencode/skills` because OpenCode already reads `~/.claude/skills` | single root |
+
+Quarantine: `C:\Users\frank\.claude\skills-quarantine\spine-supersedes-2026-12-03\` and
+`...\opencode-duplicate-projections-2026-12-03\`. Restore by moving back; nothing was deleted.
+
+**Metric correction (mine was wrong):** the clash count measures *content variants across the whole
+disk*, so this pass barely moves it. Grouping all skills dirs together also miscounted copies that
+belong to different harnesses, where a separate copy is correct. The metric added to the governor is
+**runtime duplicates** — a name the *same* harness loads twice, accounting for the fact that OpenCode
+reads both `~/.claude/skills` and its own root.
+
+Real numbers after this pass:
+
+- OpenCode root went **6 dirs → 1** (`agent-skills` only) after removing 5 duplicate projections.
+- Runtime conflicts: **claude 45, opencode 46** (OpenCode inherits Claude's).
+- Of Claude's 45: **17 are byte-identical pairs** — safe to collapse with no content loss.
+  **28 differ** and need a real merge decision.
+- The bulk of them are `arcanea-*` present in both `skills/development/` and `skills/oss/`, plus
+  `docx/pdf/pptx/xlsx` duplicated between the top level and `skills/synced/`.
+
+\#\#\ Duplicate\ resolution\ record\ —\ 2026-12-03\n\nAll\ 41\ same-name\ conflicts\ in\ `C:\\Users\\frank\\\.claude\\skills`,\ diffed\ by\ heading\ set,\ size\ and\ hash\.\nNothing\ collapsed\ yet:\ 41\ directory\ moves\ are\ bulk,\ and\ bulk\ moves\ are\ Frank's\ button\.\n\n\#\#\#\ Deliberate\ variants\ —\ renamed,\ resolved\n\n\|\ Skill\ \|\ Copy\ \|\ New\ name\ \|\ Why\ \|\n\|---\|---\|---\|---\|\n\|\ `arcanea-game-development`\ \|\ `industry/game-development`\ \|\ `game-development`\ \|\ Generic\ skill\ mislabelled\ with\ the\ Arcanea\ name;\ both\ are\ valid,\ the\ name\ was\ not\ \|\n\|\ `gstack`\ \|\ `_gstack-command`\ \|\ `gstack-browser`\ \|\ Content\ is\ a\ headless\ QA\ browser,\ not\ the\ gstack\ router\ it\ was\ named\ after\ \|\n\|\ `learn`\ \|\ `gstack/learn`\ \|\ `gstack-learn`\ \|\ gstack\ project-learnings\ manager;\ distinct\ from\ the\ local\ /learn\ router\ \|\n\n\#\#\#\ Stale\ collapse\ —\ byte-identical\ \(17\)\n\nKeep\ one,\ move\ the\ other\.\ No\ content\ difference,\ so\ the\ move\ is\ lossless\.\n\n\|\ Skill\ \|\ Keep\ \|\n\|---\|---\|\n\|\ `arcanea-bestiary-nav`\ \|\ `creative\\bestiary-nav\\SKILL\.md`\ \|\n\|\ `arcanea-character-forge`\ \|\ `creative\\character-forge\\SKILL\.md`\ \|\n\|\ `arcanea-dialogue-mastery`\ \|\ `creative\\dialogue-mastery\\SKILL\.md`\ \|\n\|\ `arcanea-revision-ritual`\ \|\ `creative\\revision-ritual\\SKILL\.md`\ \|\n\|\ `arcanea-scene-craft`\ \|\ `creative\\scene-craft\\SKILL\.md`\ \|\n\|\ `arcanea-story-weave`\ \|\ `creative\\story-weave\\SKILL\.md`\ \|\n\|\ `arcanea-voice-alchemy`\ \|\ `creative\\voice-alchemy\\SKILL\.md`\ \|\n\|\ `arcanea-world-build`\ \|\ `creative\\world-build\\SKILL\.md`\ \|\n\|\ `arcanea-api-design`\ \|\ `development\\api-design\\SKILL\.md`\ \|\n\|\ `arcanea-architecture-patterns`\ \|\ `development\\architecture-patterns\\SKILL\.md`\ \|\n\|\ `arcanea-code-review`\ \|\ `development\\code-review\\SKILL\.md`\ \|\n\|\ `arcanea-performance-tuning`\ \|\ `development\\performance-tuning\\SKILL\.md`\ \|\n\|\ `arcanea-refactoring-ritual`\ \|\ `development\\refactoring-ritual\\SKILL\.md`\ \|\n\|\ `arcanea-systematic-debug`\ \|\ `development\\systematic-debug\\SKILL\.md`\ \|\n\|\ `arcanea-creative-flow`\ \|\ `meta\\creative-flow\\SKILL\.md`\ \|\n\|\ `arcanea-deep-work`\ \|\ `meta\\deep-work\\SKILL\.md`\ \|\n\|\ `arcanea-skill-mastery`\ \|\ `meta\\skill-mastery\\SKILL\.md`\ \|\n\n\#\#\#\ Stale\ collapse\ —\ differing\ content\ \(24\)\n\nThe\ survivor\ is\ the\ non-snapshot\ copy\ in\ every\ case\.\ A\ `synced/<uuid>/`\ tree\ is\ a\ sync\ snapshot;\n`external/`\ is\ an\ older\ import;\ the\ two\ `subset`\ rows\ are\ supersets\ in\ the\ survivor\.\n\n\|\ Skill\ \|\ Keep\ \|\ Reason\ \|\n\|---\|---\|---\|\n\|\ `ai-architect-newsletter`\ \|\ `ai-architect-newsletter\\SKILL\.md`\ \|\ synced\ snapshot\ -\ stale\ copy\ \|\n\|\ `brand-guidelines`\ \|\ `anthropic-brand-guidelines\\SKILL\.md`\ \|\ synced\ snapshot\ -\ stale\ copy\ \|\n\|\ `canvas-design`\ \|\ `anthropic-canvas-design\\SKILL\.md`\ \|\ synced\ snapshot\ -\ stale\ copy\ \|\n\|\ `docx`\ \|\ `anthropic-docx\\SKILL\.md`\ \|\ synced\ snapshot\ -\ stale\ copy\ \|\n\|\ `mcp-builder`\ \|\ `anthropic-mcp-builder\\SKILL\.md`\ \|\ synced\ snapshot\ -\ stale\ copy\ \|\n\|\ `pdf`\ \|\ `anthropic-pdf\\SKILL\.md`\ \|\ synced\ snapshot\ -\ stale\ copy\ \|\n\|\ `pptx`\ \|\ `anthropic-pptx\\SKILL\.md`\ \|\ synced\ snapshot\ -\ stale\ copy\ \|\n\|\ `theme-factory`\ \|\ `anthropic-theme-factory\\SKILL\.md`\ \|\ synced\ snapshot\ -\ stale\ copy\ \|\n\|\ `xlsx`\ \|\ `anthropic-xlsx\\SKILL\.md`\ \|\ synced\ snapshot\ -\ stale\ copy\ \|\n\|\ `lumina`\ \|\ `lumina\\SKILL\.md`\ \|\ subset\ of\ survivor\ \|\n\|\ `prompt-optimizer`\ \|\ `ecc-upstream\\prompt-optimizer\\SKILL\.md`\ \|\ synced\ snapshot\ -\ stale\ copy\ \|\n\|\ `gstack-upgrade`\ \|\ `gstack\\gstack-upgrade\\SKILL\.md`\ \|\ subset\ of\ survivor\ \|\n\|\ `gstack-learn`\ \|\ `gstack\\learn\\SKILL\.md`\ \|\ subset\ of\ survivor\ \|\n\|\ `health-nutrition-expert`\ \|\ `health-nutrition-expert\\SKILL\.md`\ \|\ synced\ snapshot\ -\ stale\ copy\ \|\n\|\ `humanizer`\ \|\ `humanizer\\SKILL\.md`\ \|\ synced\ snapshot\ -\ stale\ copy\ \|\n\|\ `learn`\ \|\ `learn\\SKILL\.md`\ \|\ synced\ snapshot\ -\ stale\ copy\ \|\n\|\ `model-routing`\ \|\ `model-routing\\SKILL\.md`\ \|\ synced\ snapshot\ -\ stale\ copy\ \|\n\|\ `obsidian-second-brain`\ \|\ `obsidian-second-brain\\SKILL\.md`\ \|\ synced\ snapshot\ -\ stale\ copy\ \|\n\|\ `oci-services-expert`\ \|\ `oci-services-expert\\SKILL\.md`\ \|\ synced\ snapshot\ -\ stale\ copy\ \|\n\|\ `opus-extended-thinking`\ \|\ `opus-extended-thinking\\SKILL\.md`\ \|\ synced\ snapshot\ -\ stale\ copy\ \|\n\|\ `reasoningbank-intelligence`\ \|\ `reasoningbank-intelligence\\SKILL\.md`\ \|\ synced\ snapshot\ -\ stale\ copy\ \|\n\|\ `si`\ \|\ `si\\SKILL\.md`\ \|\ synced\ snapshot\ -\ stale\ copy\ \|\n\|\ `sparc-methodology`\ \|\ `sparc-methodology\\SKILL\.md`\ \|\ synced\ snapshot\ -\ stale\ copy\ \|\n\|\ `verification-quality`\ \|\ `verification-quality\\SKILL\.md`\ \|\ synced\ snapshot\ -\ stale\ copy\ \|\n\nQuarantine\ target:\ `C:\\Users\\frank\\\.claude\\skills-quarantine\\dupe-collapse-2026-12-03\\`\.\nRestore\ by\ moving\ the\ directory\ back;\ the\ governor's\ `-Mode\ scan`\ will\ show\ the\ conflict\ return\.\n
+## Duplicate resolution record — 2026-12-03
+
+All 41 same-name conflicts in `C:\Users\frank\.claude\skills` were diffed by heading set, size and hash, and resolved on 2026-12-03.
+
+**Outcome:** runtime conflicts **40 → 0** on every harness. 46 directories moved to
+`skills-quarantine\dupe-collapse-2026-12-03\`; nothing deleted, every move reversible.
+
+| State | Before | After |
+|---|---|---|
+| Claude runtime conflicts | 40 | **0** |
+| OpenCode runtime conflicts | 41 | **0** |
+| Total SKILL.md files | 2,166 | 2,121 |
+
+One structural exemption: `browseros-neo` is owned by BrowserClaw (`.browserclaw-managed.json`) and is
+recreated within minutes of any move, so it is excluded from the duplicate count instead of being
+fought on every scan. The governor reports it as `toolManagedExempt: 5`.
+
+The 153 remaining `clashes` are content variants **across scopes** — plugin caches, repo copies and
+vendor trees holding different versions of the same skill. None of them is a name a single harness
+loads twice, so none is a routing conflict. Collapsing those would mean picking a version per
+harness, not deduplicating a directory.
+
+### Executed
+
+| Skill | Action | Survivor | Evidence |
+|---|---|---|---|
+| `learn` | Quarantined `gstack/learn` (547L) to `skills-quarantine/dupe-collapse-2026-12-03/gstack-learn--older-547L` | `gstack-learn` (896L) | Same description "Manage project learnings"; top-level copy is 349 lines larger |
+
+Correction on the record: this was first classified as a deliberate variant and renamed to `gstack-learn`, which collided with an existing `gstack-learn`. Both files carry the identical description, so it is a stale copy, not a variant. Rename reverted by removing the older copy.
+
+### Deliberate variants — renamed, resolved
+
+| Skill | Copy | New name | Why |
+|---|---|---|---|
+| `arcanea-game-development` | `industry/game-development` | `game-development` | Generic skill mislabelled with the Arcanea name |
+| `gstack` | `_gstack-command` | `gstack-browser` | Content is a headless QA browser, not the gstack router |
+
+### Stale collapse — byte-identical (17)
+
+Keep one, move the other. No content difference, so the move is lossless.
+
+| Skill | Keep |
+|---|---|
+| `arcanea-bestiary-nav` | `creative\bestiary-nav\SKILL.md` |
+| `arcanea-character-forge` | `creative\character-forge\SKILL.md` |
+| `arcanea-dialogue-mastery` | `creative\dialogue-mastery\SKILL.md` |
+| `arcanea-revision-ritual` | `creative\revision-ritual\SKILL.md` |
+| `arcanea-scene-craft` | `creative\scene-craft\SKILL.md` |
+| `arcanea-story-weave` | `creative\story-weave\SKILL.md` |
+| `arcanea-voice-alchemy` | `creative\voice-alchemy\SKILL.md` |
+| `arcanea-world-build` | `creative\world-build\SKILL.md` |
+| `arcanea-api-design` | `development\api-design\SKILL.md` |
+| `arcanea-architecture-patterns` | `development\architecture-patterns\SKILL.md` |
+| `arcanea-code-review` | `development\code-review\SKILL.md` |
+| `arcanea-performance-tuning` | `development\performance-tuning\SKILL.md` |
+| `arcanea-refactoring-ritual` | `development\refactoring-ritual\SKILL.md` |
+| `arcanea-systematic-debug` | `development\systematic-debug\SKILL.md` |
+| `arcanea-creative-flow` | `meta\creative-flow\SKILL.md` |
+| `arcanea-deep-work` | `meta\deep-work\SKILL.md` |
+| `arcanea-skill-mastery` | `meta\skill-mastery\SKILL.md` |
+
+### Stale collapse — differing content (24)
+
+Survivor is the non-snapshot copy in every case. `synced/<uuid>/` is a sync snapshot; `external/` is an older import.
+
+| Skill | Keep | Reason |
+|---|---|---|
+| `ai-architect-newsletter` | `ai-architect-newsletter\SKILL.md` | synced snapshot - stale copy |
+| `brand-guidelines` | `anthropic-brand-guidelines\SKILL.md` | synced snapshot - stale copy |
+| `canvas-design` | `anthropic-canvas-design\SKILL.md` | synced snapshot - stale copy |
+| `docx` | `anthropic-docx\SKILL.md` | synced snapshot - stale copy |
+| `mcp-builder` | `anthropic-mcp-builder\SKILL.md` | synced snapshot - stale copy |
+| `pdf` | `anthropic-pdf\SKILL.md` | synced snapshot - stale copy |
+| `pptx` | `anthropic-pptx\SKILL.md` | synced snapshot - stale copy |
+| `theme-factory` | `anthropic-theme-factory\SKILL.md` | synced snapshot - stale copy |
+| `xlsx` | `anthropic-xlsx\SKILL.md` | synced snapshot - stale copy |
+| `lumina` | `lumina\SKILL.md` | subset of survivor |
+| `prompt-optimizer` | `ecc-upstream\prompt-optimizer\SKILL.md` | synced snapshot - stale copy |
+| `gstack-upgrade` | `gstack\gstack-upgrade\SKILL.md` | subset of survivor |
+| `gstack-learn` | `gstack\learn\SKILL.md` | subset of survivor |
+| `health-nutrition-expert` | `health-nutrition-expert\SKILL.md` | synced snapshot - stale copy |
+| `humanizer` | `humanizer\SKILL.md` | synced snapshot - stale copy |
+| `learn` | `learn\SKILL.md` | synced snapshot - stale copy |
+| `model-routing` | `model-routing\SKILL.md` | synced snapshot - stale copy |
+| `obsidian-second-brain` | `obsidian-second-brain\SKILL.md` | synced snapshot - stale copy |
+| `oci-services-expert` | `oci-services-expert\SKILL.md` | synced snapshot - stale copy |
+| `opus-extended-thinking` | `opus-extended-thinking\SKILL.md` | synced snapshot - stale copy |
+| `reasoningbank-intelligence` | `reasoningbank-intelligence\SKILL.md` | synced snapshot - stale copy |
+| `si` | `si\SKILL.md` | synced snapshot - stale copy |
+| `sparc-methodology` | `sparc-methodology\SKILL.md` | synced snapshot - stale copy |
+| `verification-quality` | `verification-quality\SKILL.md` | synced snapshot - stale copy |
+
+Quarantine target: `C:\Users\frank\.claude\skills-quarantine\dupe-collapse-2026-12-03\`. Restore by moving back.
+
 ## Open decisions
 
 1. **Ambition owner** — collapse `l99` / `superintelligence` / `premium-execution-kernel` into
