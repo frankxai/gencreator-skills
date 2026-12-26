@@ -297,7 +297,8 @@ export async function assemble({ editFile, footageFile, out, channel, dry, overw
   // Windows ends a killed run at once, so its folder stays. The next run removes folders whose run is gone.
   for (const d of fs.readdirSync(os.tmpdir())) {
     const pid = Number(/^vid-assemble-(\d+)-/.exec(d)?.[1]); if (!pid) continue;
-    try { process.kill(pid, 0); } catch (e) { if (e.code === 'ESRCH') fs.rmSync(path.join(os.tmpdir(), d), { recursive: true, force: true }); }
+    try { process.kill(pid, 0); continue; } catch (e) { if (e.code !== 'ESRCH') continue; }
+    try { fs.rmSync(path.join(os.tmpdir(), d), { recursive: true, force: true }); } catch { /* another user's folder on a shared computer */ }
   }
   const tmp = dry ? path.join(os.tmpdir(), 'vid-assemble-dry-run') : fs.mkdtempSync(path.join(os.tmpdir(), `vid-assemble-${process.pid}-`));
   const target = path.resolve(out); const part = `${target}.${process.pid}.part.mp4`;

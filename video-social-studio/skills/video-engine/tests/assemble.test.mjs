@@ -181,6 +181,16 @@ test('review: consent withdrawn or a list changed while the video is made means 
   }
 });
 
+test('the next run clears folders of dead runs, keeps those of living ones and does not fail on foreign ones', () => {
+  const dead = path.join(temp, `vid-assemble-${spawnSync(process.execPath, ['-e', '']).pid}-x`), alive = path.join(temp, `vid-assemble-${process.pid}-x`); fs.mkdirSync(path.join(dead, 'a'), { recursive: true }); fs.mkdirSync(alive);
+  try {
+    assert.equal(go(makeEdit(records), records, ['--dry-run']).status, 0); assert.ok(!fs.existsSync(dead)); assert.ok(fs.existsSync(alive));
+    if (process.platform === 'win32' || process.getuid() === 0) return; // root may delete anything
+    fs.mkdirSync(path.join(dead, 'a'), { recursive: true }); fs.chmodSync(dead, 0o555);
+    try { assert.equal(go(makeEdit(records), records, ['--dry-run']).status, 0); } finally { fs.chmodSync(dead, 0o755); }
+  } finally { for (const d of [dead, alive]) fs.rmSync(d, { recursive: true, force: true }); }
+});
+
 test('a stopped run leaves nothing', { timeout: 120000 }, async () => {
   const before = left(); const out = path.join(dir, 'out stop.mp4'); go(makeEdit(records), records, ['--dry-run']);
   const p = spawn(process.execPath, [VID, 'assemble', path.join(dir, 'edit.json'), '--footage', path.join(dir, 'footage.json'), '--out', out], { env, stdio: 'ignore' });
