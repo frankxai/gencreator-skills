@@ -109,7 +109,7 @@ function layout(shot, box, fonts, accent, warn) {
   if (shot.label && (shot.title || shot.kicker)) y += 70;
   if (shot.title) {
     if (shot.kicker) {
-      const text = shot.kicker.toLocaleUpperCase(shot.language).replace(/ẞ/g, 'SS'), px = 30;
+      const text = shot.kicker, px = 30;
       if (fonts.bold.width(text, px, 3) > width) problems.push(`the kicker "${shot.kicker}" does not fit on one line`);
       add({ kind: 'text', x: box.x, y, px, font: fonts.bold, text, color: accent, spacing: 3 }); y += 54;
     } else { add({ kind: 'box', x: box.x, y: y + 6, w: 72, h: 8, r: 4, color: accent }); y += 36; }
