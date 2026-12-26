@@ -106,6 +106,8 @@ const SMALL = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, 
   zwei: 2, zwo: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwölf: 12, dreizehn: 13, vierzehn: 14, fünfzehn: 15, sechzehn: 16, siebzehn: 17, achtzehn: 18, neunzehn: 19, dutzend: 12 };
 const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, zwanzig: 20, dreißig: 30, dreissig: 30, vierzig: 40, fünfzig: 50, sechzig: 60, siebzig: 70, achtzig: 80, neunzig: 90 };
 const TIMES = { hundred: 100, hundert: 100, thousand: 1e3, tausend: 1e3, k: 1e3, tsd: 1e3, million: 1e6, millions: 1e6, millionen: 1e6, mio: 1e6, m: 1e6, billion: 1e9, milliarde: 1e9, milliarden: 1e9, bn: 1e9, b: 1e9, mrd: 1e9 };
+const AGAIN = { twice: 2, thrice: 3, zweimal: 2, dreimal: 3, viermal: 4 };
+const GERMAN = /(?<!\p{L})(und|der|das|ist|nicht|ich|wir|es|waren|mit)(?!\p{L})/iu; // "elf" is a creature in English
 const ONE = new Set(['a', 'one', 'ein', 'eine', 'eins']);
 const own = (map, k) => (Object.hasOwn(map, k) ? map[k] : undefined);
 
@@ -140,9 +142,12 @@ export function numbersIn(text) {
     const { t } = tokens[i]; const first = i; let values;
     if (/^\d/.test(t)) values = readings(t);
     else {
-      let v = own(SMALL, t) ?? own(TENS, t) ?? (own(TIMES, t) >= 100 && t.length > 3 ? own(TIMES, t) : german(t));
+      if (t === 'elf' && !GERMAN.test(s)) continue;
+      let v = own(AGAIN, t) ?? own(SMALL, t) ?? own(TENS, t) ?? (own(TIMES, t) >= 100 && t.length > 3 ? own(TIMES, t) : german(t));
       if (ONE.has(t)) v = joined(i) && own(TIMES, tokens[i + 1].t) && tokens[i + 1].t.length > 3 ? 1 : undefined; // "one" alone is usually not a number
       if (v === undefined) continue;
+      const second = (v > 12 && v < 21) && joined(i) && (own(TENS, tokens[i + 1].t) ?? (own(SMALL, tokens[i + 1].t) > 9 ? own(SMALL, tokens[i + 1].t) : undefined));
+      if (second) { v = v * 100 + second; i++; if (own(TENS, tokens[i].t) && joined(i) && own(SMALL, tokens[i + 1].t) < 10) v += own(SMALL, tokens[++i].t); values = [v]; found.push({ said: s.slice(tokens[first].at, tokens[i].end), values }); continue; } // a year said in two halves
       if (own(TENS, t) && joined(i) && own(SMALL, tokens[i + 1].t) < 10) v += own(SMALL, tokens[++i].t);
       values = [v];
     }
