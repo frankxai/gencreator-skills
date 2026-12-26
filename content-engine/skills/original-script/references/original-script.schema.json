@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gencreator.ai/schemas/original-script.v1.json",
+  "title": "original-script.v1",
+  "description": "A script a person can record, built on their own material and one borrowed move. The descriptions here are also the advice that script.mjs check prints.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "from", "own", "title", "lines", "borrowed", "changed", "mine"],
+  "properties": {
+    "schema": { "const": "original-script.v1", "description": "Write \"original-script.v1\"." },
+    "from": {
+      "type": "object",
+      "description": "Name the genome record and the one move this script borrows.",
+      "additionalProperties": false,
+      "required": ["genome", "move"],
+      "properties": { "genome": { "$ref": "#/$defs/slug" }, "move": { "$ref": "#/$defs/slug" } }
+    },
+    "own": {
+      "type": "object",
+      "description": "The person's own subject and facts.",
+      "additionalProperties": false,
+      "required": ["subject", "material", "viewerDoes", "seconds"],
+      "properties": {
+        "subject": { "$ref": "#/$defs/text" },
+        "material": {
+          "type": "array", "minItems": 1, "maxItems": 200, "description": "Ask the person for their facts. At least one, in their words.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "text"],
+            "properties": { "id": { "type": "string", "maxLength": 100, "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$", "description": "Use a short id such as \"m1\"." }, "text": { "$ref": "#/$defs/text", "description": "Write the fact as the person gave it." } }
+          }
+        },
+        "viewerDoes": { "$ref": "#/$defs/text", "description": "Say the one thing the viewer can do afterwards." },
+        "seconds": { "type": "number", "exclusiveMinimum": 0, "maximum": 7200, "description": "Give the whole length in seconds, more than 0 and at most 7200." }
+      }
+    },
+    "title": { "$ref": "#/$defs/text" },
+    "lines": {
+      "type": "array", "minItems": 1, "maxItems": 1000, "description": "Write at least one line.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["at", "seconds", "say", "show", "uses"],
+        "properties": {
+          "at": { "type": "number", "minimum": 0, "description": "The second at which the line starts." },
+          "seconds": { "type": "number", "exclusiveMinimum": 0, "description": "How long the line lasts, more than 0." },
+          "say": { "type": "string", "maxLength": 2000, "description": "The exact words to speak. Use \"\" for a silent shot." },
+          "show": { "$ref": "#/$defs/text", "description": "Say what is on screen, so that someone could film it." },
+          "uses": {
+            "anyOf": [
+              { "type": "array", "maxItems": 200, "items": { "type": "string", "maxLength": 100 } },
+              { "const": "opinion" }
+            ],
+            "description": "List the material ids this line rests on, such as [\"m1\"], or write \"opinion\"."
+          }
+        }
+      }
+    },
+    "borrowed": { "$ref": "#/$defs/text", "description": "One sentence: the move taken from the other work." },
+    "changed": { "$ref": "#/$defs/text", "description": "One sentence: what is different here." },
+    "mine": { "$ref": "#/$defs/text", "description": "One sentence: what only this person could bring." }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "maxLength": 2000, "description": "Write plain text, at most 2000 characters." },
+    "slug": { "type": "string", "maxLength": 100, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Use small letters, digits and single hyphens, such as \"hand-it-over\"." }
+  }
+}

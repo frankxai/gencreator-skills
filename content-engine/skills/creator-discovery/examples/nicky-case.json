@@ -1,0 +1,57 @@
+{
+  "slug": "nicky-case",
+  "name": "Nicky Case",
+  "handle": "ncase",
+  "pronouns": "she/her or they/them",
+  "disciplines": ["playable explanations", "web games", "comics and drawings"],
+  "stage": "established",
+  "oneLine": "Makes free, playable explanations of ideas such as trust, crowds and anxiety for the browser.",
+  "activeSince": {
+    "year": 2014,
+    "source": "https://blog.ncase.me/how-i-make-an-explorable-explanation/"
+  },
+  "officialLinks": [
+    { "label": "Website", "url": "https://ncase.me/" },
+    { "label": "Blog", "url": "https://blog.ncase.me/" },
+    { "label": "Code", "url": "https://github.com/ncase" }
+  ],
+  "works": [
+    {
+      "title": "The Evolution of Trust",
+      "year": 2017,
+      "what": "A playable guide to why people trust each other or stop.",
+      "url": "https://ncase.me/trust/",
+      "licence": "CC0 1.0",
+      "source": "https://github.com/ncase/trust"
+    }
+  ],
+  "processNotes": [
+    {
+      "claim": "Starts with something the reader can do, then climbs to the abstract idea step by step.",
+      "quote": "The very first thing you should do is give the reader a concrete experience.",
+      "source": "https://blog.ncase.me/how-i-make-an-explorable-explanation/",
+      "sourceDate": "2017-09-20",
+      "readHow": "file"
+    },
+    {
+      "claim": "Ends most works with an open sandbox, so that people can ask their own questions.",
+      "quote": null,
+      "source": "https://blog.ncase.me/how-i-make-an-explorable-explanation/",
+      "sourceDate": "2017-09-20",
+      "readHow": "file"
+    },
+    {
+      "claim": "States their pronouns on the FAQ page.",
+      "quote": "She/her or they/them work!",
+      "source": "https://ncase.me/faq/",
+      "sourceDate": null,
+      "readHow": "file"
+    }
+  ],
+  "collaborators": [
+    { "name": "Komiku", "role": "Music in The Evolution of Trust", "source": "https://github.com/ncase/trust" }
+  ],
+  "openMaterial": "The FAQ says all their work is CC0, and the code of the projects is on GitHub. Single sounds and fonts inside a project can have other licences.",
+  "limits": "2014 is worked out from the blog post, which says in September 2017 that the first playable explanation was 3 1/2 years old. Earlier Flash games are mentioned on the FAQ but not dated here. The website was read from its public repository as of October 2024. The FAQ also gives personal details; they are left out because the work does not need them.",
+  "corrections": []
+}

@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: script-trigger-german
+description: Should trigger original-script.
+tags: [trigger, should-trigger]
+runs: 1
+execution:
+  prompt: "Schreib mir ein Skript für ein 40-Sekunden-Video über meine Dachsanierung letzte Woche. Ich mag, wie der Kanal erst raten lässt und dann auflöst, so soll meins auch gehen"
+  max_turns: 6
+  allowed_tools: [Skill, Read]
+graders:
+  - name: skill-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?original-script"'

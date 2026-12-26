@@ -1,0 +1,135 @@
+{
+  "schema": "creative-genome.v1",
+  "id": "evolution-of-trust",
+  "readAt": "2026-12-26",
+  "work": {
+    "title": "The Evolution of Trust",
+    "creator": "Nicky Case",
+    "creatorSlug": "nicky-case",
+    "collaborators": ["Komiku (music)"],
+    "year": 2017,
+    "kind": "playable explanation in the browser",
+    "url": "https://ncase.me/trust/",
+    "licence": "CC0 1.0"
+  },
+  "evidence": [
+    {
+      "id": "e1",
+      "kind": "measured",
+      "claim": "The repeated game sets up five opponents with 5, 4, 4, 5 and 7 rounds, 25 in all.",
+      "source": "https://github.com/ncase/trust/blob/6ec45d73befdb922bd40654dd1c1c903a953562f/js/slides/2_Slides_Iterated.js",
+      "locator": "lines 138 to 144",
+      "readAt": "2026-12-26"
+    },
+    {
+      "id": "e2",
+      "kind": "observed",
+      "claim": "Played to the end on a local copy without sound: during the rounds the screen says only which opponent it is, 1 of 5 and so on. No opponent has a name until the score page.",
+      "source": "https://github.com/ncase/trust/tree/6ec45d73befdb922bd40654dd1c1c903a953562f",
+      "locator": "chapter 2, Repeated Game",
+      "readAt": "2026-12-26"
+    },
+    {
+      "id": "e3",
+      "kind": "quoted",
+      "claim": "The score page asks: \"So who were these strange characters you just played against?\"",
+      "source": "https://github.com/ncase/trust/blob/6ec45d73befdb922bd40654dd1c1c903a953562f/words.html",
+      "locator": "line 258",
+      "readAt": "2026-12-26"
+    },
+    {
+      "id": "e4",
+      "kind": "quoted",
+      "claim": "In a post about the making: \"The very first thing you should do is give the reader a concrete experience.\"",
+      "source": "https://blog.ncase.me/how-i-make-an-explorable-explanation/",
+      "locator": "part 2, Up The Ladder of Abstraction",
+      "readAt": "2026-12-26"
+    },
+    {
+      "id": "e5",
+      "kind": "observed",
+      "claim": "In the single game the page asks for a move, cheat or cooperate, before it explains the score. Each answer has its own reply, then both get the same explanation.",
+      "source": "https://github.com/ncase/trust/blob/6ec45d73befdb922bd40654dd1c1c903a953562f/js/slides/1_Slides_OneOff.js",
+      "locator": "lines 36 to 76",
+      "readAt": "2026-12-26"
+    },
+    {
+      "id": "e6",
+      "kind": "quoted",
+      "claim": "The buttons between chapters finish an open sentence: \"...more than once?\", then \"...against each other?\", then \"...multiple tournaments?\"",
+      "source": "https://github.com/ncase/trust/blob/6ec45d73befdb922bd40654dd1c1c903a953562f/words.html",
+      "locator": "lines 205, 294 and 397",
+      "readAt": "2026-12-26"
+    }
+  ],
+  "result": {
+    "measure": null,
+    "value": null,
+    "median": null,
+    "score": null,
+    "compared": null,
+    "status": "not_measured",
+    "source": null
+  },
+  "moves": [
+    {
+      "id": "meet-it-before-the-name",
+      "name": "Meet it before it has a name",
+      "layer": "play",
+      "does": "The player learns how each opponent behaves by losing and winning against it, so the name later fits something they already know.",
+      "how": [
+        "Pick the few cases your idea is about.",
+        "Let the person deal with each one, without a label.",
+        "Ask who or what that was.",
+        "Only now give the names and the rule behind each."
+      ],
+      "evidence": ["e1", "e2", "e3", "e4"],
+      "support": "seen in one work",
+      "breaks": "It fails when a case takes long to try, or when a wrong guess costs the person something real."
+    },
+    {
+      "id": "choose-then-explain",
+      "name": "Choose first, explain after",
+      "layer": "teaching",
+      "does": "The person commits to an answer, so the explanation is about their own choice.",
+      "how": [
+        "Ask a question with two honest answers.",
+        "Wait for the choice.",
+        "Reply to that choice in one line.",
+        "Give everyone the same reason."
+      ],
+      "evidence": ["e5"],
+      "support": "seen in one work",
+      "breaks": "It fails when one answer is plainly silly, because then nobody has chosen."
+    },
+    {
+      "id": "button-asks-the-next-question",
+      "name": "The button asks the next question",
+      "layer": "story",
+      "does": "Going on means answering a question the last part left open.",
+      "how": [
+        "End a part with half a sentence.",
+        "Put the other half on the button, as a question.",
+        "Start the next part with its answer."
+      ],
+      "evidence": ["e6"],
+      "support": "seen in one work",
+      "breaks": "It fails when the next part does not answer the question."
+    }
+  ],
+  "reading": "Reading: the player acts first and gets the word for it second, so each rule arrives as an answer to something they just lived through.",
+  "against": [
+    "The drawings, the jokes and the wartime story may carry people through, and the order of play may matter less than it seems.",
+    "The creator says only that experience should come first. That the names come last could be an accident of the page order."
+  ],
+  "notMeasured": [
+    "How many people play to the end, and what they remember.",
+    "Views or plays. No earlier works were compared.",
+    "The sound. It was played without sound."
+  ],
+  "rights": {
+    "mayUse": "The code, words and drawings are CC0: they may be copied, changed and sold without asking. Naming the creator is kind, not required.",
+    "mayNotUse": "Not everything inside is CC0. The README lists one sound under CC Sampling+ and one under CC BY-NC, and a font by Bill Snyder whose licence it does not name. Check those before copying files. Do not present a version as Nicky Case's own."
+  },
+  "corrections": []
+}

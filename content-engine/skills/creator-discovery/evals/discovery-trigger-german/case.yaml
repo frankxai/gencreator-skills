@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: discovery-trigger-german
+description: Should trigger creator-discovery.
+tags: [trigger, should-trigger]
+runs: 1
+execution:
+  prompt: "Finde mir unbekanntere Leute, die Stop-Motion mit Wolle machen, mit Quellen und wie sie arbeiten. Ich will von ihnen lernen"
+  max_turns: 6
+  allowed_tools: [Skill, Read]
+graders:
+  - name: skill-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?creator-discovery"'
