@@ -17,7 +17,8 @@ The shape is in `references/original-script.schema.json` (JSON Schema, draft 202
 
 - A missing, empty or unknown field, or one of the wrong type.
 - A spoken line that names no material and is not marked `opinion`, or names material that is not there.
-- A spoken number that is not in the material the line names. A number in an opinion.
+- A spoken number that is not in the material the line names, the subject or `viewerDoes`. A number in an opinion.
+- `uses` may hold `"opinion"` next to material ids when one line does both. The numbers still need the material.
 - More spoken words than fit at 2.6 a second.
 - Lines that do not start at 0, overlap, are out of order, or run past `own.seconds`.
 - An empty `borrowed`, `changed` or `mine`, or more than one sentence in one of them.

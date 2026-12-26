@@ -184,16 +184,17 @@ export function check(s, genome) {
   for (const id of twice(s.own.material.map(m => m.id))) need(false, `material id "${id}" is used twice. Give each fact its own id.`);
   const used = new Set(); let end = 0;
   s.lines.forEach((l, i) => {
-    const at = `line ${i + 1}`, ids = Array.isArray(l.uses) ? l.uses : [];
+    const at = `line ${i + 1}`, listed = Array.isArray(l.uses) ? l.uses : [], ids = listed.filter(id => id !== 'opinion');
     if (!i) need(l.at === 0, `line 1 starts at ${l.at} s. The first line starts at 0.`);
     else need(l.at >= end - near, `${at} starts at ${l.at} s, but the line before ends at ${Math.round(end * 100) / 100} s. Lines go in order and do not overlap.`);
     end = Math.max(end, l.at + l.seconds);
     for (const id of ids) { need(material.has(id), `${at} uses "${id}", but there is no such material. Ask the person for the fact, or correct the id.`); used.add(id); }
     if (!squash(l.say)) return;
-    need(l.uses === 'opinion' || ids.length, `${at} is spoken but names no source. List the material it rests on, or mark it "opinion".`);
+    need(l.uses === 'opinion' || listed.length, `${at} is spoken but names no source. List the material it rests on, or mark it "opinion".`);
     const count = spokenWords(l.say).length, fits = Math.floor(l.seconds * WORDS_PER_SECOND + near);
     need(count <= fits, `${at} has ${count} words for ${l.seconds} s. At ${WORDS_PER_SECOND} words a second ${fits} fit. Cut ${count - fits} or give it ${Math.ceil(count / WORDS_PER_SECOND * 10) / 10} s.`);
-    const known = new Set(ids.flatMap(id => (material.has(id) ? numbersIn(material.get(id)).flatMap(n => n.values) : [])));
+    // What it is about and what the viewer should do are the person's own words too.
+    const known = new Set([...ids.map(id => material.get(id) ?? ''), s.own.subject, s.own.viewerDoes].flatMap(x => numbersIn(x).flatMap(n => n.values)));
     for (const n of numbersIn(l.say)) need(n.values.some(v => known.has(v)), l.uses === 'opinion' ? `${at} is an opinion but says the number "${n.said}". A number is a fact: name the material it comes from.` : `${at} says "${n.said}", which is not in the material it names. Ask the person, correct it, or name the right material.`);
   });
   need(end <= s.own.seconds + near, `the lines end at ${Math.round(end * 100) / 100} s, but the whole is ${s.own.seconds} s. Cut a line or change own.seconds.`);

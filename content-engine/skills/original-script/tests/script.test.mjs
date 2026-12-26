@@ -50,6 +50,18 @@ test('a spoken number stands in the material that the line names', () => {
   assert.deepEqual(check(edit(s => { s.lines[0].show = 'Text appears: 1. Make a copy. 2. Run it. 3. Look.'; }), genome).notes, [], 'the numbers of a list are not facts'); assert.match(check(edit(s => { s.lines[0].show = 'The game stops in round 7. Then a hand appears.'; })).notes.join(), /shows "7"/);
 });
 
+test('a line may rest on a fact and be partly an opinion, but its numbers still need the fact', () => {
+  assert.deepEqual(check(one('It weighs 9 kilos and I love it.', ['m1', 'opinion'], 'It weighs 9 kilos.')).problems, []);
+  assert.deepEqual(check(one('I like it more.', ['opinion'])).problems, []);
+  assert.match(check(one('It weighs 9 kilos and I love it.', ['m1', 'opinion'])).problems.join(), /"9"/);
+});
+
+test('numbers in the subject and in what the viewer does are the person\'s own', () => {
+  const s = one('Time the first 2 minutes.', ['m1']);
+  s.own.viewerDoes = 'Time the first 2 minutes of a film.';
+  assert.deepEqual(check(s).problems, []);
+});
+
 test('no six words in a row come from the quotes of the other work', () => {
   passes(s => { s.lines[6].say = 'first you play and only watch.'; }, 'five words', genome);
   fails(s => { s.lines[6].say = 'First, you play and only then.'; }, /the spoken text repeats 6 words in a row from the other work: "first you play and only then"/, 'six words', genome);
