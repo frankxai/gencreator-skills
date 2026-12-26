@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: outlier-trigger-study-competitors
+description: Should trigger outlier-research.
+tags: [trigger, should-trigger]
+runs: 1
+execution:
+  prompt: "before we plan our videos I want to look at other roofing companies on Instagram and see what actually took off for them"
+  max_turns: 6
+  allowed_tools: [Skill, Read]
+graders:
+  - name: skill-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?outlier-research"'
