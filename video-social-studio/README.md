@@ -23,6 +23,7 @@ posts and picks your best moments. Treat it like any other message you send to C
 | "Add captions" | Transcribes your speech locally, lets you fix names, burns in bold readable captions |
 | "Make it vertical for Reels" | Reframes to 9:16 and exports at the right size and loudness for Reels, TikTok, Shorts, LinkedIn or X |
 | "Turn this into shorts" | Finds the strongest 15–60 second moments, asks which you like, then cuts, captions and exports each one |
+| "Make a video of this finished job" | Asks for the facts, writes a shot list from your own photos and clips, checks consent and sources, then builds the vertical video with titles and captions |
 | "Write the posts" | Hook, caption, hashtags, alt text and a posting checklist for each platform, in your voice |
 | "Plan my week" | A simple content calendar from one long video, plus a 15-minute Friday review |
 
@@ -71,9 +72,9 @@ You can also just describe what you want; you don't need the commands.
 ## What it runs and connects to
 
 - **Runs:** `ffmpeg` and `ffprobe` on your computer, plus `whisper-cli` (whisper.cpp) for
-  captions when your ffmpeg has no built-in captioning. The plugin's own code is two readable
-  Node.js files, `skills/video-engine/scripts/vid.mjs` and the tool server `mcp/server.mjs`, each
-  with a test file.
+  captions when your ffmpeg has no built-in captioning. The plugin's own code is readable
+  Node.js: `skills/video-engine/scripts/` (`vid.mjs`, `assemble.mjs`, `type.mjs`), the recording
+  scripts below, and the tool server `mcp/server.mjs`, with tests.
   Nothing is minified and nothing is installed from a package registry.
 - **For recording:** OBS Studio (free, installed by you), driven by
   `skills/studio-session/scripts/studio.mjs` through OBS's built-in WebSocket on your own computer.

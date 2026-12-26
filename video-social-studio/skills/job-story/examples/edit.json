@@ -1,0 +1,21 @@
+{
+  "schema": "edit.v1",
+  "id": "musterbetrieb-altbau-1",
+  "client": "Musterbetrieb",
+  "language": "de",
+  "aspect": "9:16",
+  "shots": [
+    { "sha256": "<hash of the file>", "file": "footage/fertig-1.jpg", "hold_s": 3.5, "motion": "push", "kicker": "Altbau, Erdgeschoss", "title": "Trockene Wände", "caption": null },
+    { "sha256": "<hash of the file>", "file": "footage/vorher.jpg", "hold_s": 3.5, "motion": "pan", "caption": "Vorher löste sich der Putz." },
+    { "sha256": "<hash of the file>", "file": "footage/abschlagen.mp4", "in_s": 2.0, "out_s": 6.0, "motion": "none", "caption": "Der alte Putz kam ganz herunter." },
+    { "sha256": "<hash of the file>", "file": "footage/aufbau.png", "hold_s": 4, "motion": "none", "caption": "So ist die neue Wand aufgebaut.", "label": "Illustration" },
+    { "sha256": "<hash of the file>", "file": "footage/kante.jpg", "hold_s": 3, "motion": "push", "caption": "Die Kanten sind von Hand gezogen." },
+    { "sha256": "<hash of the file>", "file": "footage/fertig-2.jpg", "hold_s": 4, "motion": "pan", "caption": null }
+  ],
+  "claims": [
+    { "text": "Der alte Putz kam ganz herunter.", "source": "Bautagebuch, Seite 4" },
+    { "text": "Die Kanten sind von Hand gezogen.", "source": "Aussage des Meisters, 3. Dezember" }
+  ],
+  "cta": { "text": "Feuchte Wand? Fragen Sie uns.", "link": "https://musterbetrieb.example/anfrage" },
+  "audio": null
+}

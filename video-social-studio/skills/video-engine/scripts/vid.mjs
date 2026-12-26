@@ -8,12 +8,13 @@ import path from 'node:path';
 import https from 'node:https';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { assemble } from './assemble.mjs';
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
 const flag = (n, d) => { const i = argv.indexOf(`--${n}`); return i < 0 ? d : argv[i + 1]; };
 const has = n => argv.includes(`--${n}`);
-const VALUE_FLAGS = new Set(['from', 'to', 'out', 'db', 'min', 'pad', 'aspect', 'mode', 'x', 'model', 'lang', 'srt', 'style', 'position', 'lufs', 'preset', 'count', 'max-len', 'snap', 'wrap']);
+const VALUE_FLAGS = new Set(['from', 'to', 'out', 'db', 'min', 'pad', 'aspect', 'mode', 'x', 'model', 'lang', 'srt', 'style', 'position', 'lufs', 'preset', 'count', 'max-len', 'snap', 'wrap', 'footage', 'channel']);
 const positional = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && !VALUE_FLAGS.has((all[i - 1] || '').replace(/^--/, '')));
 const DRY = has('dry-run');
 const CACHE = process.env.VSS_CACHE || path.join(os.homedir(), '.cache', 'video-social-studio');
@@ -48,8 +49,10 @@ const need = (v, what) => v || die(`missing ${what}. See references/contract.md 
 const needFile = f => { need(f, 'input file'); if (!fs.existsSync(f)) die(`can't find ${f}. Check the name and folder, or drag the file into the chat.`); return f; };
 const quote = a => (/[\s"'()]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a);
 
-function run(bin, args, { capture = false } = {}) {
-  console.error(`$ ${bin} ${args.map(quote).join(' ')}`);
+const show = (bin, args) => console.error(`$ ${bin} ${args.map(quote).join(' ')}`);
+
+function run(bin, args, { capture = false, quiet = false } = {}) {
+  if (!quiet) show(bin, args);
   if (DRY && !capture) return { status: 0, stdout: '', stderr: '' };
   const r = spawnSync(bin, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (r.error) die(r.error.code === 'ENOENT' ? `${bin} not found. Run: node vid.mjs doctor` : r.error.message);
@@ -82,7 +85,7 @@ export function probe(file) {
   return {
     file, duration: Number(j.format.duration), sizeMB: +(Number(j.format.size) / 1048576).toFixed(1),
     width: swap ? v?.height : v?.width, height: swap ? v?.width : v?.height,
-    fps: d ? +(n / d).toFixed(2) : null, videoCodec: v?.codec_name, audioCodec: a?.codec_name, hasAudio: !!a, rotation,
+    fps: d ? +(n / d).toFixed(2) : null, videoCodec: v?.codec_name, audioCodec: a?.codec_name, hasAudio: !!a, rotation, transfer: v?.color_transfer,
   };
 }
 
@@ -479,6 +482,15 @@ const commands = {
     const tidy = tidySrt(fs.readFileSync(srt, 'utf8'), video ? probe(video).duration : Infinity, Number(flag('wrap', '32')));
     if (!DRY) fs.writeFileSync(out, tidy);
     console.log(JSON.stringify({ out, cues: tidy.split('\n\n').length }));
+  },
+
+  // Builds a video from a shot list. The rules and the layout live in assemble.mjs.
+  assemble() {
+    const footage = flag('footage');
+    return assemble({
+      editFile: needFile(positional[0]), footageFile: needFile(need(footage, '--footage')), out: need(flag('out') || (DRY && 'dry-run-output.mp4'), '--out'),
+      channel: flag('channel'), dry: DRY, overwrite: has('overwrite'), run, show, probe, die,
+    });
   },
 
   transcript() {

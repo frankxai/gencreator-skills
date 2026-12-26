@@ -1,0 +1,126 @@
+// node --test video-social-studio/skills/video-engine/tests/assemble.test.mjs   (needs ffmpeg)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { makeFootage, makeEdit, COLOURS } from './make-footage.mjs';
+
+const VID = path.join(path.dirname(fileURLToPath(import.meta.url)), '../scripts/vid.mjs');
+const dir = process.env.VSS_KEEP ? (fs.mkdirSync(process.env.VSS_KEEP, { recursive: true }), process.env.VSS_KEEP) : fs.mkdtempSync(path.join(os.tmpdir(), "vid test's ä, [1] "));
+const temp = path.join(dir, 'temp'); fs.mkdirSync(temp, { recursive: true });
+test.after(() => process.env.VSS_KEEP || fs.rmSync(dir, { recursive: true, force: true }));
+const records = makeFootage(path.join(dir, 'footage')); const clone = o => structuredClone(o);
+const env = { ...process.env, TMPDIR: temp, TEMP: temp, TMP: temp };
+let n = 0;
+function go(edit, footage = records, extra = [], out = path.join(dir, `out ${++n}.mp4`)) {
+  const e = path.join(dir, 'edit.json'), f = path.join(dir, 'footage.json');
+  fs.writeFileSync(e, typeof edit === 'string' ? edit : JSON.stringify(edit)); fs.writeFileSync(f, typeof footage === 'string' ? footage : JSON.stringify(footage));
+  return { ...spawnSync(process.execPath, [VID, 'assemble', e, '--footage', f, '--out', out, ...extra], { encoding: 'utf8', env }), out };
+}
+const hash = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const ff = (args, o = {}) => spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', ...args], { maxBuffer: 1 << 28, ...o });
+const pixel = (f, t, x, y) => [...ff(['-ss', String(t), '-i', f, '-frames:v', '1', '-vf', `crop=8:8:${x}:${y},scale=1:1:flags=area,format=rgb24`, '-f', 'rawvideo', '-']).stdout];
+const near = (a, b, d = 14) => a.every((v, i) => Math.abs(v - b[i]) <= d);
+const left = () => [...fs.readdirSync(temp), ...fs.readdirSync(dir).filter(f => /\.part|out .*\.(mp4|otio|json)/.test(f))];
+let first;
+
+test('finish test: seven shots become one vertical video of the listed length, twice the same', { timeout: 600000 }, () => {
+  const before = Object.keys(COLOURS).map(f => hash(path.join(dir, 'footage', f)));
+  const a = go(makeEdit(records)); assert.equal(a.status, 0, a.stderr); first = a.out;
+  const b = go(makeEdit(records)); assert.equal(b.status, 0, b.stderr);
+  const md5 = f => ff(['-i', f, '-f', 'framemd5', '-'], { encoding: 'utf8' }).stdout;
+  assert.ok(md5(a.out).length > 10000); assert.equal(md5(a.out), md5(b.out), 'framemd5 is the same'); assert.equal(hash(a.out), hash(b.out), 'the file is the same');
+  const s = JSON.parse(spawnSync('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', a.out], { encoding: 'utf8' }).stdout);
+  const listed = 4 + 3.75 + 3.5 + 4 + 3 + 3.7 + 4;
+  assert.ok(Math.abs(s.format.duration - listed) <= 0.2, `${s.format.duration} against ${listed}`); assert.ok(listed >= 20 && listed <= 45);
+  assert.deepEqual([s.streams[0].width, s.streams[0].height], [1080, 1920]); assert.equal(s.streams[1].codec_type, 'audio');
+  assert.deepEqual(Object.keys(COLOURS).map(f => hash(path.join(dir, 'footage', f))), before, 'originals untouched');
+  assert.deepEqual(fs.readdirSync(temp), [], 'no temp files left');
+});
+
+test('every shot shows the right picture, upright, and the report says so', () => {
+  const report = JSON.parse(fs.readFileSync(first.replace('.mp4', '.report.json'), 'utf8'));
+  assert.equal(report.video_sha256, hash(first)); assert.equal(report.shots.length, 7); assert.equal(report.silent, true); assert.deepEqual(report.channels_with_consent, ['instagram', 'youtube']);
+  for (const s of report.shots) {
+    const name = path.basename(s.file);
+    for (const t of [s.start_s + 0.05, (s.start_s + s.end_s) / 2, s.end_s - 0.05]) assert.ok(near(pixel(first, t, 980, 1600), COLOURS[name]), `shot ${s.shot} at ${t}: ${pixel(first, t, 980, 1600)} is not ${COLOURS[name]}`);
+  }
+  for (const s of [4, 5].map(i => report.shots[i - 1])) assert.ok(near(pixel(first, s.start_s + 1, 500, 40), [255, 255, 255], 20), `shot ${s.shot} is not upright`);
+  assert.ok(near(pixel(first, 26 - 1, 1000, 1890), COLOURS['gedreht.jpg']), 'the turned photo has its bar at the top, not the side');
+});
+
+test('sound: silence without audio, platform loudness with it, and a licence is needed', () => {
+  const level = f => ff(['-i', f, '-map', '0:a', '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8', }).stderr;
+  const loud = f => Number(spawnSync('ffmpeg', ['-hide_banner', '-i', f, '-map', '0:a', '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' }).stderr.match(/Integrated loudness:\s+I:\s+(-?[\d.]+)/)[1]);
+  assert.equal(level(first), ''); assert.ok(loud(first) <= -69);
+  ff(['-y', '-f', 'lavfi', '-i', 'anoisesrc=d=40:c=pink:a=0.05:seed=3', path.join(dir, 'musik.wav')]);
+  const e = makeEdit(records); e.shots = e.shots.slice(0, 3); e.cta = null; e.audio = { file: 'musik.wav', licence: 'eigene Aufnahme' };
+  const r = go(e); assert.equal(r.status, 0, r.stderr); assert.ok(Math.abs(loud(r.out) + 14) <= 1.5, `${loud(r.out)} LUFS`);
+  e.audio.licence = ''; refuse(e, records, /licence/);
+});
+
+test('the edit list has every shot with its original and its points', () => {
+  const t = JSON.parse(fs.readFileSync(first.replace('.mp4', '.otio'), 'utf8')); const c = t.tracks.children[0].children;
+  assert.equal(t.OTIO_SCHEMA, 'Timeline.1'); assert.equal(c.length, 7);
+  assert.deepEqual([c[1].source_range.start_time.value, c[1].source_range.duration.value], [45, 113]);
+  assert.ok(fs.existsSync(fileURLToPath(c[0].media_references.DEFAULT_MEDIA.target_url))); assert.match(c[2].markers[0].name, /Illustration/);
+  assert.equal(c.reduce((s, x) => s + x.source_range.duration.value, 0), JSON.parse(fs.readFileSync(first.replace('.mp4', '.report.json'), 'utf8')).frames);
+});
+
+function refuse(edit, footage, why, extra) {
+  const before = left(); const r = go(edit, footage, extra);
+  assert.notEqual(r.status, 0, 'should refuse'); assert.match(r.stderr, why); assert.doesNotMatch(r.stderr, /at .*\.mjs:\d+/); assert.deepEqual(left(), before, 'nothing is left behind');
+}
+const change = (name, f) => { const r = clone(records); f(r.find(x => x.description === name)); return r; };
+const edited = f => { const e = makeEdit(records); f(e); return e; };
+
+test('refuses a file whose hash differs', () => {
+  const p = path.join(dir, 'footage/hoch.png'); const old = fs.readFileSync(p); fs.appendFileSync(p, 'x');
+  try { refuse(makeEdit(records), records, /shot 3.*hash differs/); } finally { fs.writeFileSync(p, old); }
+});
+for (const [status, why] of [['unknown', /consent is missing/], ['refused', /consent was refused/], ['withdrawn', /consent was withdrawn/], [undefined, /consent is missing/]]) test(`refuses when consent is ${status}`, () => refuse(makeEdit(records), change('hoch.png', r => { r.consent.status = status; }), why));
+test('refuses without a consent record, without a channel, and on another channel', () => {
+  refuse(makeEdit(records), records.filter(r => r.description !== 'hoch.png'), /not in the footage register/);
+  refuse(makeEdit(records), change('hoch.png', r => { delete r.consent; }), /consent is missing/);
+  refuse(makeEdit(records), change('hoch.png', r => { r.consent.channels = []; }), /names no channel/);
+  refuse(makeEdit(records), records, /does not cover tiktok/, ['--channel', 'tiktok']);
+  refuse(makeEdit(records), change('hoch.png', r => { r.consent.channels = ['tiktok']; }), /no single channel/);
+  const twice = [...clone(records), { ...clone(records[4]), consent: { status: 'withdrawn' } }]; refuse(makeEdit(records), twice, /withdrawn/);
+});
+for (const k of ['people', 'plates', 'address']) for (const v of ['yes', 'unknown', undefined]) test(`refuses when ${k} is ${v} and nobody checked`, () => {
+  refuse(makeEdit(records), change('quadrat.jpg', r => { r[k] = v; }), /no named person has checked/);
+  refuse(makeEdit(records), change('quadrat.jpg', r => { r[k] = v; r.checked_by = ' '; }), /no named person has checked/);
+  assert.equal(go(makeEdit(records), change('quadrat.jpg', r => { r[k] = v; r.checked_by = 'M. Muster'; }), ['--dry-run']).status, 0);
+});
+test('refuses a claim without a source', () => { for (const s of [undefined, null, '', ' ', 'unknown']) refuse(edited(e => { e.claims[0].source = s; }), records, /has no source/); });
+
+test('refuses broken lists in plain words', () => {
+  for (const [e, why] of [['', /is empty/], ['{"schema":', /JSON/], ['[]', /edit\.v1/], [{ schema: 'edit.v1', aspect: '9:16', shots: [] }, /no shots/], [edited(x => { x.aspect = '3:7'; }), /aspect/], [edited(x => { x.shots[1].out_s = 99; }), /ends at/], [edited(x => { x.shots[1].out_s = 1; }), /in_s and out_s/],
+    [edited(x => { x.shots[0].hold_s = '4'; }), /hold_s/], [edited(x => { x.shots[0].file = 'footage/none.jpg'; }), /can't find/], [edited(x => { x.shots[0].motion = 'spin'; }), /motion/], [edited(x => { x.shots[0].title = 'Dach 🏠'; }), /no sign for 🏠/], [edited(x => { x.shots[0].title = 'Donaudampfschifffahrtsgesellschaftskapitän '.repeat(3); }), /too long/],
+    [edited(x => { x.shots[2].label = 'Eine viel zu lange Kennzeichnung für die Ecke'; }), /too long for a corner/], [edited(x => { x.shots[0] = null; }), /shot 1/]]) refuse(e, records, why);
+  refuse(makeEdit(records), '5', /register/); refuse(makeEdit(records), '[null]', /not in the footage register/);
+  fs.writeFileSync(path.join(dir, 'footage/text.jpg'), 'not a picture'); const h = hash(path.join(dir, 'footage/text.jpg'));
+  refuse(edited(x => { Object.assign(x.shots[0], { file: 'footage/text.jpg', sha256: h }); }), [...records, { ...clone(records[3]), sha256: h }], /could not read|has no picture/);
+});
+
+test('never replaces a file unasked, dry run writes nothing, Windows separators work', () => {
+  const was = hash(first); const r = go(makeEdit(records), records, [], first); assert.notEqual(r.status, 0); assert.match(r.stderr, /already exists/); assert.equal(hash(first), was);
+  const before = left(); const d = go(edited(e => { e.shots.forEach(s => { s.file = s.file.replace('/', '\\'); }); }), records, ['--dry-run']);
+  assert.equal(d.status, 0, d.stderr); assert.match(d.stderr, /\$ ffmpeg/); assert.deepEqual(left(), before);
+});
+
+test('text is data: braces and filter signs are shown, not run', { timeout: 120000 }, () => {
+  const e = edited(x => { x.shots = x.shots.slice(0, 1); x.cta = null; x.shots[0].hold_s = 1; x.shots[0].caption = "{\\an8}".replace('\\', '/') + " 100%: 'a', [b]; c=d"; });
+  const r = go(e); assert.equal(r.status, 0, r.stderr);
+});
+
+test('a stopped run leaves nothing', { timeout: 120000 }, async () => {
+  const before = left(); const out = path.join(dir, 'out stop.mp4'); go(makeEdit(records), records, ['--dry-run']);
+  const p = spawn(process.execPath, [VID, 'assemble', path.join(dir, 'edit.json'), '--footage', path.join(dir, 'footage.json'), '--out', out], { env, stdio: 'ignore' });
+  await new Promise(r => setTimeout(r, 2500)); p.kill('SIGTERM'); await new Promise(r => p.on('exit', r));
+  assert.deepEqual(left(), before);
+});

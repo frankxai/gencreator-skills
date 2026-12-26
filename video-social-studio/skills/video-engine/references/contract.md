@@ -21,5 +21,6 @@ plain-language reason on failure.
 | `export <in> --preset reels\|tiktok\|shorts\|youtube\|linkedin\|x --out <file>` | Aspect, resolution, fps, bitrate, loudness and codec for the platform, in one pass. |
 | `thumbs <in> --count 6 --out <dir>` | Evenly spaced candidate frames as JPGs. |
 | `concat <a> <b> [...] --out <file>` | Joins clips, re-encoding to a common format. |
+| `assemble <edit.json> --footage <footage.json> --out <file.mp4> [--channel <name>]` | Builds a video from a shot list of photos and clips, with titles, captions and a report. Checks hashes, consent and sources first. See `assemble.md`. |
 | `tidy <file.srt> --out <file.srt> [--video <in>] [--wrap 32]` | Removes overlaps, clamps to the clip, wraps to two short lines. `captions` applies this automatically. |
 | `transcript <file.srt>` | Plain text with timestamps, for choosing hooks and clips. |

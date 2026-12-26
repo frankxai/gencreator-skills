@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: job-trigger-before-after
+description: Should trigger job-story.
+tags: [trigger, should-trigger]
+runs: 1
+execution:
+  prompt: "I have 8 photos and two clips from the bathroom we finished last week, can you make a reel out of them that shows before and after"
+  max_turns: 6
+  allowed_tools: [Skill, Read]
+graders:
+  - name: skill-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?job-story"'
