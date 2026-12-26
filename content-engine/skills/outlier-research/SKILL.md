@@ -85,6 +85,12 @@ node "scripts/outliers.mjs" check scored.json
 
 `check` refuses a mechanism that is longer than one sentence or repeats the first line.
 
+Then write the sheet again, so that it holds what you filled in:
+
+```
+node "scripts/outliers.mjs" sheet scored.json --out reason-sheet.md --overwrite
+```
+
 ## Step 6: hand over
 
 For each mechanism worth using, name one job of the user's own, the footage they already have, and
