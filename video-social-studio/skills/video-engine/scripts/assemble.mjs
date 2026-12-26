@@ -294,7 +294,12 @@ export async function assemble({ editFile, footageFile, out, channel, dry, overw
   for (const w of warnings) console.error(`note: ${w}`);
 
   // Render. Work happens in a temp folder with plain names, so no path needs escaping in a filter.
-  const tmp = dry ? path.join(os.tmpdir(), 'vid-assemble-dry-run') : fs.mkdtempSync(path.join(os.tmpdir(), 'vid-assemble-'));
+  // Windows ends a killed run at once, so its folder stays. The next run removes folders whose run is gone.
+  for (const d of fs.readdirSync(os.tmpdir())) {
+    const pid = Number(/^vid-assemble-(\d+)-/.exec(d)?.[1]); if (!pid) continue;
+    try { process.kill(pid, 0); } catch (e) { if (e.code === 'ESRCH') fs.rmSync(path.join(os.tmpdir(), d), { recursive: true, force: true }); }
+  }
+  const tmp = dry ? path.join(os.tmpdir(), 'vid-assemble-dry-run') : fs.mkdtempSync(path.join(os.tmpdir(), `vid-assemble-${process.pid}-`));
   const target = path.resolve(out); const part = `${target}.${process.pid}.part.mp4`;
   const made = [part, `${part}.report`, `${part}.otio`];
   const tidy = () => { if (!dry) { fs.rmSync(tmp, { recursive: true, force: true }); for (const f of made) fs.rmSync(f, { force: true }); } };
