@@ -127,10 +127,36 @@ test('check finds broken records', () => {
   const good = { schema: 'outlier.v1', url: 'https://x.test/1', account: 'a', platform: 'instagram', format: 'reel', posted_at: '2026-11-03', read_at: '2026-12-20', source: 'pasted', value: 450, compared: 10, median: 100, score: 4.5, status: 'scored', first_line: null, first_frame: null, length_s: null, mechanism: null };
   const codes = o => tool('check', file('c.json', JSON.stringify([{ ...good, ...o }])), '--json');
   assert.equal(codes({}).status, 0);
-  for (const bad of [{ score: 4.6 }, { status: 'great' }, { compared: 9 }, { compared: 21 }, { value: null }, { url: '' }, { schema: 'x' }, { median: undefined }, { status: 'too_new' }, { source: 'web' },
+  for (const bad of [{ score: 4.6 }, { status: 'great' }, { compared: 9 }, { compared: 21 }, { value: null }, { url: '' }, { schema: 'x' }, { median: undefined }, { status: 'too_new' }, { source: 'web' }, { posted_at: '2026-12-19' }, { posted_at: '2026-12-25' }, { status: 'too_few', score: null, median: null, compared: 12 }, { status: 'too_new', score: null, median: null }, { url: 'javascript:alert(1)' }, { url: 'https://x.test/a|b' }, { url: 'https://x.test/>\n# X' }, { length_s: -5 }, { length_s: '<b>' }, { first_line: {} }, { first_line: 'Look at this roof', mechanism: 'Reading: it shouts look at this roof and shows it.' },
     { mechanism: 'It shows the result first.' }, { mechanism: 'Reading: one. Two things here.' }, { first_line: 'Nobody tells you this about old roofs', mechanism: 'Reading: it says nobody tells you this about old roofs and waits.' }]) assert.equal(codes(bad).status, 1, JSON.stringify(bad));
   assert.equal(codes({ mechanism: 'Reading: the finished room comes before the problem, so the viewer wants the way there.' }).status, 0);
+  for (const m of ['Reading: das Ergebnis kommt zuerst, z. B. das fertige Dach.', 'Reading: the result comes first, e.g. A full roof.']) assert.equal(codes({ mechanism: m }).status, 0, m);
+  assert.equal(tool('check', file('two.json', JSON.stringify([good, { ...good, url: 'https://x.test/1/' }]))).status, 1);
   assert.equal(tool('check', file('c0.json', '[]')).status, 1);
+});
+
+// Found by a hostile tester; each of these once passed silently.
+test('hostile: moved cells, stray quotation marks and short rows are never read quietly', () => {
+  const row = 'https://x.test/1,a,instagram,reel,2026-11-03,2026-12-20,';
+  for (const [h, t] of [[HEAD.trim() + ',first_line', row + '12,345'], [HEAD.trim() + ',first_line', row + '12,345,'], [HEAD.trim(), row.slice(0, -1)]]) { const r = scoreText('shift.csv', `${h}\n${t}\n`); assert.equal(r.json().rejected.length, 1, t); assert.notEqual(r.status, 0); }
+  const q = scoreText('quote.csv', `${HEAD.trim()},first_line\n${row}5,"Wow, that roof\n${row}6,x\n${row}7,"Look at this\n`); assert.equal(q.status, 1); assert.match(q.stderr, /do not pair up/);
+});
+test('hostile: one post under several addresses counts once', () => {
+  const rows = flat(9).map((r, i) => ({ ...r, url: `https://www.instagram.com/reel/A${i}/` })); const hit = { ...rows[0], url: 'https://www.instagram.com/reel/HIT/', posted_at: '2026-03-01', value: 500 };
+  const again = ['http://instagram.com/reel/A3', 'https://www.instagram.com/p/A3/?igsh=1', 'https://m.instagram.com/muster/reel/A3/'].map(url => ({ ...rows[3], url }));
+  const out = scoreText('addr.json', JSON.stringify([...rows, hit, ...again])).json(); assert.equal(out.duplicates, 3); assert.equal(out.records.find(r => r.url.includes('HIT')).status, 'too_few');
+});
+test('hostile: a post known only by its day is not earlier than one at a time that day', () => {
+  const rows = [...flat(10, { posted_at: '2026-11-20' }), { ...flat(1)[0], url: 'https://x.test/hit', posted_at: '2026-11-20T00:30:00Z', value: 500 }];
+  assert.equal(scoreText('day.json', JSON.stringify(rows)).json().records.find(r => r.url.endsWith('hit')).compared, 0);
+});
+test('hostile: odd numbers, both value and views, lengths, Apify formats, huge days, empty --out', () => {
+  const one = o => scoreText('o.json', JSON.stringify([{ ...flat(1)[0], ...o }])).json();
+  for (const v of ['0.500', '0,123', '99999999999999999K']) assert.equal(one({ value: v }).rejected.length, 1, v);
+  assert.equal(one({ value: null, views: 500 }).records[0].value, 500); assert.equal(one({ length_s: '0:45' }).records[0].length_s, 45); assert.equal(one({ length_s: '30s' }).records[0].length_s, 30); assert.match(one({ length_s: 'kurz' }).warnings.join(), /lengths/);
+  const ap = scoreText('sc.json', JSON.stringify([{ url: 'https://www.instagram.com/p/Z/', ownerUsername: 'a', type: 'Sidecar', timestamp: '2026-11-01T00:00:00Z', videoPlayCount: 5 }]), '--read-at', '2026-12-20').json(); assert.equal(ap.records[0].format, 'carousel');
+  assert.equal(scoreText('huge.json', JSON.stringify([...flat(150000, { posted_at: '2026-10-01' }), { ...flat(1)[0], url: 'https://x.test/last', posted_at: '2026-10-05' }])).status, 0);
+  assert.equal(tool('score', file('eo.json', '[]'), '--out', '').status, 2);
 });
 
 test('the example files give one clear outlier', () => {

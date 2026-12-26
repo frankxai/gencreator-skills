@@ -35,7 +35,12 @@ function parseTable(text, sep) {
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (c === '\n') line++;
-    if (quoted) { if (c !== '"') cell += c; else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; } else if (c === '"' && !cell.trim()) { quoted = true; cell = ''; } else if (c === sep) { row.push(cell); cell = ''; } else if (c === '\n') { endRow(); start = line; } else if (c !== '\r') cell += c;
+    if (quoted) { if (c !== '"') cell += c; else if (text[i + 1] === '"') { cell += '"'; i++; } else {
+      quoted = false;
+      // Text straight after a closing mark means the marks do not pair up, and rows were swallowed.
+      const next = text.slice(i + 1, i + 200).match(/^[ \r]*([^])?/)[1];
+      if (next !== undefined && next !== sep && next !== '\n') throw new Fail(`the quotation marks from line ${start} do not pair up. Put the whole cell in marks and double the ones inside it.`);
+    } } else if (c === '"' && !cell.trim()) { quoted = true; cell = ''; } else if (c === sep) { row.push(cell); cell = ''; } else if (c === '\n') { endRow(); start = line; } else if (c !== '\r') cell += c;
   }
   if (quoted) throw new Fail(`a quotation mark opened in line ${start} is never closed. The file may be cut off.`);
   endRow();
@@ -71,8 +76,10 @@ function readCsv(text) {
   if (twice) throw new Fail(`two columns both mean ${twice}. Keep one.`);
   return rows.slice(1).map(r => {
     const item = Object.fromEntries(keys.flatMap((k, i) => (k ? [[k, r.cells[i]]] : [])));
-    // More cells than headings means an unquoted separator moved the numbers.
-    if (r.cells.length > keys.length && r.cells.slice(keys.length).some(c => c.trim())) return { row: r.line, problem: 'has more cells than the heading row; a separator inside a cell needs quotation marks' };
+    // A thousands comma without quotation marks moves every later cell, so the counts must agree.
+    if (r.cells.length !== keys.length) return { row: r.line, problem: `has ${r.cells.length} cells but the heading row has ${keys.length}. A number such as 12,345 needs quotation marks` };
+    const after = keys.indexOf('value') + 1;
+    if (/^\s*\d{1,3}\s*$/.test(item.value) && /^\d{3}\s*$/.test(r.cells[after] ?? '') && ['first_line', 'first_frame', 'mechanism', undefined].includes(keys[after])) return { row: r.line, problem: `may hold the number ${item.value},${r.cells[after]} split over two cells. Put it in quotation marks` };
     return { row: r.line, item };
   });
 }
@@ -83,7 +90,7 @@ function fromApify(i, warn) {
   if (blank(i.videoPlayCount) && !blank(i.videoViewCount)) warn('some posts have videoViewCount but no videoPlayCount. The two count different things, so these stay without a number.');
   return {
     url: i.url || (i.shortCode ? `https://www.instagram.com/reel/${i.shortCode}/` : ''), account: i.ownerUsername, platform: 'instagram',
-    format: blank(i.productType) ? 'reel' : i.productType, posted_at: i.timestamp, read_at: i.read_at, source: 'apify',
+    format: [i.productType, i.type].find(v => !blank(v)) ?? (/\/reels?\//.test(i.url || '') ? 'reel' : null), posted_at: i.timestamp, read_at: i.read_at, source: 'apify',
     value: count(i.videoPlayCount), length_s: i.videoDuration,
   };
 }
@@ -97,7 +104,7 @@ function readJson(text, as, warn) {
   return list.map((i, n) => {
     if (!i || typeof i !== 'object' || Array.isArray(i)) return { row: n + 1, problem: 'is not a post' };
     if (apify) return i.error && !i.ownerUsername ? { row: n + 1, problem: `is an error entry from the export: ${squash(i.error)}` } : { row: n + 1, item: fromApify(i, warn) };
-    return { row: n + 1, item: { ...i, value: 'value' in i ? i.value : i.views } };
+    return { row: n + 1, item: { ...i, value: i.value ?? i.views } };
   });
 }
 
@@ -109,8 +116,8 @@ export function parseCount(v) {
   const m = squash(v).toLowerCase().match(/^([\d.,' ]+?) ?(k|tsd|m|mio|b|mrd)?\.?$/);
   if (!m) return NaN;
   const n = m[1].trim();
-  if (m[2]) return /^\d+([.,]\d{1,2})?$/.test(n) ? Math.round(Number(n.replace(',', '.')) * UNITS[m[2]]) : NaN;
-  if (/^\d+$/.test(n) || /^\d{1,3}([.,' ])\d{3}(\1\d{3})*$/.test(n)) { const x = Number(n.replace(/\D/g, '')); return Number.isSafeInteger(x) ? x : NaN; }
+  if (m[2]) { const x = /^\d+([.,]\d{1,2})?$/.test(n) ? Math.round(Number(n.replace(',', '.')) * UNITS[m[2]]) : NaN; return Number.isSafeInteger(x) ? x : NaN; }
+  if (/^\d+$/.test(n) || /^[1-9]\d{0,2}([.,' ])\d{3}(\1\d{3})*$/.test(n)) { const x = Number(n.replace(/\D/g, '')); return Number.isSafeInteger(x) ? x : NaN; }
   return NaN;
 }
 
@@ -138,30 +145,43 @@ function cleanUrl(v) {
   if (!/^https?:$/.test(u.protocol)) return null;
   for (const k of [...u.searchParams.keys()]) if (/^(utm_.*|igshid|igsh|si|fbclid)$/i.test(k)) u.searchParams.delete(k);
   u.hash = '';
-  return u.toString();
+  return u.toString().replace(/[|<>`]/g, encodeURIComponent);
+}
+// The same post under http, www, a trailing slash or Instagram's /p/ and /reel/ is one post.
+const postKey = url => {
+  const u = new URL(url), host = u.hostname.replace(/^(www|m)\./, ''); const ig = host === 'instagram.com' && u.pathname.match(/\/(?:p|reels?|tv)\/([\w-]+)/);
+  return ig ? `ig ${ig[1]}` : host + u.pathname.replace(/\/$/, '') + u.search;
+};
+function parseLength(v) {
+  if (blank(v)) return null;
+  const s = squash(v).replace(',', '.'), clock = s.match(/^(?:(\d+):)?(\d{1,2}):(\d\d(?:\.\d+)?)$/);
+  if (clock) return Number(clock[1] || 0) * 3600 + Number(clock[2]) * 60 + Number(clock[3]);
+  const plain = s.match(/^(\d+(?:\.\d+)?) ?(s|sec|sek|sekunden|seconds)?\.?$/i); return plain ? Number(plain[1]) : NaN;
 }
 
-function toRecord(i, readAt) {
+const dayOnly = d => d.text.length === 10;
+// Whole days when either side has no time of day.
+const ageDays = (posted, read) => (dayOnly(posted) || dayOnly(read) ? Math.floor(read.t / DAY) - Math.floor(posted.t / DAY) : (read.t - posted.t) / DAY);
+const readTooEarly = (posted, read) => posted.t > (dayOnly(read) ? read.t + DAY - 1 : read.t);
+
+function toRecord(i, readAt, warn) {
   const url = cleanUrl(i.url); if (!url) return 'has no usable link';
   const account = squash(i.account).replace(/^@/, '').toLowerCase(); if (blank(account)) return 'has no account';
   const posted = parseDate(i.posted_at); if (!posted) return `has no usable post date (${squash(i.posted_at) || 'empty'}). Use 2026-12-24 or 24.12.2026`;
   const read = blank(i.read_at) ? readAt : parseDate(i.read_at);
   if (!read) return blank(i.read_at) ? 'NO_READ_DATE' : `has an unusable read date (${squash(i.read_at)})`;
-  // A date without a time covers its whole day, so the same day is not "before".
-  const readEnd = read.text.length === 10 ? read.t + DAY - 1 : read.t;
-  if (posted.t > readEnd) return 'was posted after it was read; one of the dates is wrong';
+  if (readTooEarly(posted, read)) return 'was posted after it was read; one of the dates is wrong';
   const value = parseCount(i.value); if (Number.isNaN(value)) return `has a view count I can't read for certain (${squash(i.value)})`;
-  const len = blank(i.length_s) ? null : Number(squash(i.length_s).replace(',', '.'));
+  const len = parseLength(i.length_s); if (Number.isNaN(len)) warn('some lengths could not be read and were left empty. Use seconds or 0:45.');
   const text = v => (blank(v) ? null : squash(v));
   return {
-    t: posted.t, readT: read.t,
-    // Compare whole days when either side has no time of day.
-    age: posted.text.length === 10 || read.text.length === 10 ? Math.floor(read.t / DAY) - Math.floor(posted.t / DAY) : (read.t - posted.t) / DAY,
+    // A date without a time could be any moment of that day.
+    from: posted.t, to: dayOnly(posted) ? posted.t + DAY - 1 : posted.t, readT: read.t, age: ageDays(posted, read),
     rec: {
       schema: 'outlier.v1', url, account, platform: name(i.platform, PLATFORMS), format: name(i.format, FORMATS),
       posted_at: posted.text, read_at: read.text, source: SOURCES.includes(i.source) ? i.source : blank(i.source) ? 'pasted' : 'other',
       value, compared: 0, median: null, score: null, status: 'missing_metric',
-      first_line: text(i.first_line), first_frame: text(i.first_frame), length_s: Number.isFinite(len) && len >= 0 ? len : null, mechanism: text(i.mechanism),
+      first_line: text(i.first_line), first_frame: text(i.first_frame), length_s: Number.isNaN(len) ? null : len, mechanism: text(i.mechanism),
     },
   };
 }
@@ -179,14 +199,15 @@ export function scoreRows(rows) {
   const groups = new Map();
   for (const r of rows) { const k = JSON.stringify([r.rec.account, r.rec.platform, r.rec.format]); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
   for (const g of groups.values()) {
-    g.sort((a, b) => a.t - b.t || (a.rec.url < b.rec.url ? -1 : 1));
-    const earlier = []; let waiting = [];
+    const tie = (a, b) => (a.rec.url < b.rec.url ? -1 : 1);
+    g.sort((a, b) => a.from - b.from || tie(a, b));
+    // A post is earlier only when it was surely over before this one began.
+    const queue = g.filter(r => r.rec.value !== null).sort((a, b) => a.to - b.to || tie(a, b)); const earlier = []; let next = 0;
     for (const r of g) {
-      if (waiting.length && waiting[0].t < r.t) { earlier.push(...waiting.map(w => w.rec.value)); waiting = []; }
+      while (next < queue.length && queue[next].to < r.from) earlier.push(queue[next++].rec.value);
       const near = earlier.slice(-MAX_POSTS); const { rec } = r;
       rec.compared = near.length;
       if (rec.value !== null) {
-        waiting.push(r);
         rec.status = r.age < MIN_AGE_DAYS ? 'too_new' : near.length < MIN_POSTS ? 'too_few' : 'scored';
         if (rec.status === 'scored') { rec.median = middle(near); rec.score = ratio(rec.value, rec.median); }
       }
@@ -211,6 +232,8 @@ function loadScored(file) {
   return list;
 }
 
+// Counts a full stop only after a real word and before a capital, so "z. B. das Dach" is one sentence.
+const sentences = s => (s.replace(/\b(bzw|inkl|usw|ggf|evtl|etc|max|min|vgl|approx|incl|sog)\./gi, '$1').match(/[\p{L}\p{N}]{3,}[.!?]+["'”“»)]*\s+["'„“«(]*[\p{Lu}\p{N}]/gu) || []).length + 1;
 const words = s => squash(s).toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
 export function problems(r) {
   if (!r || typeof r !== 'object') return ['not a record'];
@@ -219,6 +242,16 @@ export function problems(r) {
   need(r.schema === 'outlier.v1', 'schema is not outlier.v1');
   for (const k of ['url', 'account', 'platform', 'format']) need(str(k), `${k} is empty`);
   for (const k of ['posted_at', 'read_at']) need(str(k) && /^\d{4}-/.test(r[k]) && parseDate(r[k]), `${k} is not an ISO date`);
+  const link = str('url') ? cleanUrl(r.url) : null;
+  if (str('url')) need(link && !/[\s|<>`]/.test(r.url), 'url is not a plain web address');
+  for (const k of ['first_line', 'first_frame']) need(r[k] == null || typeof r[k] === 'string', `${k} is not text`);
+  need(r.length_s == null || (Number.isFinite(r.length_s) && r.length_s >= 0), 'length_s is not a number of seconds');
+  const [posted, read] = [r.posted_at, r.read_at].map(d => (typeof d === 'string' ? parseDate(d) : null));
+  if (posted && read) {
+    need(!readTooEarly(posted, read), 'it was posted after it was read');
+    if (r.status !== 'missing_metric') need((ageDays(posted, read) < MIN_AGE_DAYS) === (r.status === 'too_new'), 'status does not fit the age of the post');
+  }
+  if (r.status === 'too_few') need(r.compared < MIN_POSTS, `too_few with ${r.compared} earlier posts`);
   need(SOURCES.includes(r.source), `source is not one of ${SOURCES.join(', ')}`);
   need(STATUSES.includes(r.status), `status is not one of ${STATUSES.join(', ')}`);
   for (const k of ['value', 'median', 'score', 'first_line', 'first_frame', 'length_s', 'mechanism']) need(r[k] !== undefined, `${k} is missing; use null when unknown`);
@@ -234,9 +267,10 @@ export function problems(r) {
   } else need(r.score === null && r.median === null, `${r.status} must have no score and no median`);
   if (typeof r.mechanism === 'string') {
     need(/^Reading: \S/.test(r.mechanism), 'mechanism must start with "Reading: "');
-    need(!/[.!?]\s+\S/.test(r.mechanism.trim()), 'mechanism is more than one sentence');
+    need(sentences(r.mechanism) === 1, 'mechanism is more than one sentence');
     const said = words(r.first_line), mine = ` ${words(r.mechanism).join(' ')} `;
-    need(!said.some((_, i) => i + 5 <= said.length && mine.includes(` ${said.slice(i, i + 5).join(' ')} `)), 'mechanism repeats five or more words of the first line; describe it, do not copy it');
+    const run = Math.min(5, Math.max(3, said.length)); // a short first line counts when it is there whole
+    need(!said.some((_, i) => i + run <= said.length && mine.includes(` ${said.slice(i, i + run).join(' ')} `)), 'mechanism repeats the words of the first line; describe it, do not copy it');
   } else need(r.mechanism == null, 'mechanism is not text');
   return p;
 }
@@ -266,7 +300,7 @@ function parseArgs(argv, allowed) {
     const k = a.slice(2);
     if (!Object.hasOwn(allowed, k)) throw new Fail(`unknown option ${a}\n${USAGE}`, EXIT.usage);
     if (!allowed[k]) o[k] = true;
-    else { if (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) throw new Fail(`${a} needs a value`, EXIT.usage); o[k] = argv[++i]; }
+    else { if (!argv[i + 1] || argv[i + 1].startsWith('--')) throw new Fail(`${a} needs a value`, EXIT.usage); o[k] = argv[++i]; }
   }
   if (o._.length !== 1) throw new Fail(USAGE, EXIT.usage);
   return o;
@@ -286,10 +320,10 @@ const commands = {
     if (!items.length) throw new Fail('the file has no posts in it.');
     const rejected = []; const byUrl = new Map(); let duplicates = 0;
     for (const { row, item, problem } of items) {
-      const r = problem || toRecord(item, readAt);
+      const r = problem || toRecord(item, readAt, w => warnings.add(w));
       if (r === 'NO_READ_DATE') throw new Fail(`row ${row} does not say when the views were read. Add a read_at column, or give the day with --read-at 2026-12-24.`);
       if (typeof r === 'string') { rejected.push({ row, reason: r }); continue; }
-      const key = r.rec.url.replace(/\/(?=$|\?)/, ''); const old = byUrl.get(key);
+      const key = postKey(r.rec.url); const old = byUrl.get(key);
       if (old) duplicates++;
       // The later reading wins; at the same moment a number beats an empty cell, then the higher one.
       if (!old || r.readT > old.readT || (r.readT === old.readT && (r.rec.value ?? -1) > (old.rec.value ?? -1))) byUrl.set(key, r);
@@ -322,13 +356,14 @@ const commands = {
   check(argv) {
     const o = parseArgs(argv, { json: 0 }); const list = loadScored(o._[0]);
     const found = list.flatMap((r, i) => problems(r).map(problem => ({ record: i + 1, url: r?.url ?? null, problem }))); const seen = new Set();
-    list.forEach((r, i) => { if (!r?.url) return; if (seen.has(r.url)) found.push({ record: i + 1, url: r.url, problem: 'the same link appears twice' }); seen.add(r.url); });
+    list.forEach((r, i) => { if (typeof r?.url !== 'string' || !cleanUrl(r.url)) return; const k = postKey(cleanUrl(r.url)); if (seen.has(k)) found.push({ record: i + 1, url: r.url, problem: 'the same post appears twice' }); seen.add(k); });
     say(o, { ok: !found.length, records: list.length, problems: found }, found.length ? found.map(f => `record ${f.record}: ${f.problem}`).join('\n') : `${list.length} records are in order.`);
     return found.length ? EXIT.bad : EXIT.ok;
   },
 };
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+  process.stdout.on('error', e => { if (e.code !== 'EPIPE') throw e; }); // the reader, such as head, may stop early
   try {
     const [cmd, ...rest] = process.argv.slice(2);
     if (!cmd || !Object.hasOwn(commands, cmd)) throw new Fail(USAGE, EXIT.usage);

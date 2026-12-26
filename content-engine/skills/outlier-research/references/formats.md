@@ -29,10 +29,11 @@ result has one decimal, halves round up.
 | `scored` | Everything else. If the median is 0 the score is `null`, because nothing can be divided by it |
 
 - Two posts at the same moment are not earlier than each other. The same holds for two posts on one
-  day when only the date is known.
+  day when one of them has only a date.
 - If one of the two dates has no time, age is counted in calendar days.
 - Times without a zone are read as UTC.
-- The same link twice counts once. The later reading wins.
+- The same post twice counts once, also under `http`, `www`, `/p/` or `/reel/`. The later reading
+  wins.
 
 ## Input 1: a pasted table
 
@@ -41,6 +42,10 @@ CSV with commas, semicolons or tabs, or a Markdown table. The first row names th
 Needed: `url`, `account`, `platform`, `format`, `posted_at`, `views`. Also `read_at`, unless you
 give `--read-at`. Optional: `source`, `length_s`, `first_line`, `first_frame`, `mechanism`.
 German headings such as `Konto`, `Datum`, `Aufrufe` work too.
+
+Every row needs as many cells as the first row. In a file separated by commas, put `12,345` in
+quotation marks. If a number column such as `length_s` follows and is left out, a split number can't
+be noticed.
 
 Numbers may look like `12345`, `12.345`, `12,345`, `1.2K` or `3,4 Mio.`. Rounded numbers give a
 rounded score. Anything unclear, such as `12.5` or the date `03/04/2026`, is refused and listed.
@@ -58,7 +63,7 @@ A list of objects with the same names as above, or an object that holds the list
 |---|---|
 | `url`, or `shortCode` when there is no `url` | `url` |
 | `ownerUsername` | `account` |
-| `productType`: `clips` | `format`: `reel` |
+| `productType`: `clips`, otherwise `type` | `format`: `reel`, otherwise that type |
 | `timestamp` | `posted_at` |
 | `videoPlayCount` | `value` |
 | `videoDuration` | `length_s` |
