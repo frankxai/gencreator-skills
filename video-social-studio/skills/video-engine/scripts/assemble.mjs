@@ -60,8 +60,9 @@ export function orientation(file) {
 }
 const TURN = { 1: '', 2: 'hflip,', 3: 'hflip,vflip,', 4: 'vflip,', 5: 'transpose=0,', 6: 'transpose=1,', 7: 'transpose=3,', 8: 'transpose=2,' };
 
-function readJson(file, what, die) {
-  let text; try { text = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''); } catch (e) { die(e.code === 'ENOENT' ? `can't find the ${what} ${file}. Check the name and folder.` : `can't read the ${what} ${file}: ${e.message}`); }
+// Also notes the hash of exactly the bytes that were read, for the report and the last check.
+function readJson(file, what, die, read) {
+  let text; try { const bytes = fs.readFileSync(file); read.set(file, crypto.createHash('sha256').update(bytes).digest('hex')); text = bytes.toString('utf8').replace(/^\uFEFF/, ''); } catch (e) { die(e.code === 'ENOENT' ? `can't find the ${what} ${file}. Check the name and folder.` : `can't read the ${what} ${file}: ${e.message}`); }
   if (!text.trim()) die(`the ${what} ${file} is empty.`);
   try { return JSON.parse(text); } catch { /* maybe one record per line */ }
   try { return text.split('\n').filter(l => l.trim()).map(l => JSON.parse(l)); } catch { return die(`the ${what} ${file} is not complete JSON.`); }
@@ -180,7 +181,7 @@ function timeline(edit, shots, audio, frames) {
 }
 
 export async function assemble({ editFile, footageFile, out, channel, dry, overwrite, run, show, probe, die }) {
-  const edit = readJson(editFile, 'shot list', die); const register = readJson(footageFile, 'footage register', die);
+  const read = new Map(); const edit = readJson(editFile, 'shot list', die, read); const register = readJson(footageFile, 'footage register', die, read);
   const problems = [], warnings = []; const bad = (n, msg) => problems.push(n ? `shot ${n}: ${msg}` : msg);
   if (!edit || Array.isArray(edit) || edit.schema !== 'edit.v1') die('the shot list is not in the edit.v1 format (schema must be "edit.v1").');
   const lists = Array.isArray(register) ? [register] : register?.schema === 'footage.v1' ? [[register]] : ['records', 'footage', 'items'].map(k => register?.[k]).filter(Array.isArray);
@@ -347,12 +348,13 @@ export async function assemble({ editFile, footageFile, out, channel, dry, overw
   if (dry) { console.log(JSON.stringify({ dry_run: true, seconds, shots: shots.map(s => ({ n: s.n, file: s.file, start_s: +s.start.toFixed(3), end_s: +s.end.toFixed(3) })), channels, warnings }, null, 1)); return; }
   const result = probe(part);
   if (Math.abs(result.duration - clock) > 0.2) die(`the finished video is ${result.duration.toFixed(2)} s but the list adds up to ${clock.toFixed(2)} s. Nothing was written.`);
-  // Originals must still be the ones that were checked.
-  for (const [f, h] of [...seen, ...(audio ? [[audio.path, audio.sha256]] : [])]) if (sha256(f) !== h) die(`${f} changed while the video was being made. Nothing was written.`);
+  // Originals, shot list and register must still be the ones that were checked. Consent may have
+  // been withdrawn in the meantime.
+  for (const [f, h] of [...read, ...seen, ...(audio ? [[audio.path, audio.sha256]] : [])]) if (!fs.existsSync(f) || sha256(f) !== h) die(`${f} changed while the video was being made. Nothing was written.`);
   const report = {
     schema: 'assembly-report.v1', edit_id: edit.id ?? null, client: edit.client ?? null, language: edit.language, aspect: edit.aspect,
     video: path.basename(out), video_sha256: sha256(part), duration_s: result.duration, listed_s: +clock.toFixed(3), frames, fps: FPS, width: W, height: H,
-    edit_sha256: sha256(editFile), footage_register_sha256: sha256(footageFile), channels_with_consent: channels, channel_checked: channel ?? null,
+    edit_sha256: read.get(editFile), footage_register_sha256: read.get(footageFile), channels_with_consent: channels, channel_checked: channel ?? null,
     shots: shots.map(s => ({ shot: s.n, start_s: +s.start.toFixed(3), end_s: +s.end.toFixed(3), file: s.file, sha256: s.sha256, in_s: s.in_s ?? null, out_s: s.out_s ?? null, hold_s: s.still ? s.seconds : null, motion: s.motion, fit: s.fit, caption: s.caption, title: s.title, kicker: s.kicker, label: s.label, link: s.link ?? null })),
     claims, audio: audio ? { file: audio.file, licence: audio.licence, sha256: audio.sha256 } : null, silent: !audio, warnings,
     ffmpeg: (run('ffmpeg', ['-version'], { capture: true, quiet: true }).stdout.match(/ffmpeg version (\S+)/) || [])[1] ?? null,

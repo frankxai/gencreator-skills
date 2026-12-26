@@ -56,6 +56,9 @@ If anything is wrong it lists every problem at once, exits with a code other tha
 The same consent rules hold for an audio file that is in the register. `--overwrite` only replaces
 an earlier, unchanged result of this command.
 
+If the shot list, the register or an original changes while the video is being made, nothing is
+written. Run it again.
+
 If the register lists the same file twice, every entry must pass.
 
 It warns, but goes on, when a text has a number that no claim covers, a caption is too long to

@@ -167,6 +167,20 @@ test('hostile: turned PNG, clear PNG, % in a name, and no text past a cut', { ti
   assert.ok(near(pixel(r.out, 23 / 30 - 0.005, 885, 285), COLOURS['quadrat.jpg']), 'the label ends with its shot');
 });
 
+test('review: consent withdrawn or a list changed while the video is made means no video', { timeout: 120000 }, async () => {
+  for (const which of ['footage', 'edit']) {
+    const e = path.join(dir, `late-${which}-edit.json`), f = path.join(dir, `late-${which}-footage.json`), out = path.join(dir, `late-${which}.mp4`); const reg = clone(records), list = small(shot('hoch.png', { hold_s: 1, caption: 'Vorher' }));
+    fs.writeFileSync(e, JSON.stringify(list)); fs.writeFileSync(f, JSON.stringify(reg));
+    const p = spawn(process.execPath, [VID, 'assemble', e, '--footage', f, '--out', out], { env }); let err = '', changed = false;
+    p.stderr.on('data', d => {
+      err += d; if (changed || !err.includes('$ ffmpeg')) return; changed = true; // rendering has begun
+      if (which === 'edit') { list.shots[0].caption = 'Nachher'; fs.writeFileSync(e, JSON.stringify(list)); } else { reg.forEach(r => { r.consent.status = 'withdrawn'; }); fs.writeFileSync(f, JSON.stringify(reg)); }
+    });
+    const code = await new Promise(r => p.on('close', r)); assert.ok(changed); assert.notEqual(code, 0, which); assert.match(err, /changed while the video was being made/);
+    assert.deepEqual(fs.readdirSync(dir).filter(x => x.startsWith(`late-${which}.`)), []);
+  }
+});
+
 test('a stopped run leaves nothing', { timeout: 120000 }, async () => {
   const before = left(); const out = path.join(dir, 'out stop.mp4'); go(makeEdit(records), records, ['--dry-run']);
   const p = spawn(process.execPath, [VID, 'assemble', path.join(dir, 'edit.json'), '--footage', path.join(dir, 'footage.json'), '--out', out], { env, stdio: 'ignore' });
