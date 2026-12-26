@@ -233,7 +233,7 @@ function loadScored(file) {
 }
 
 // Counts a full stop only after a real word and before a capital, so "z. B. das Dach" is one sentence.
-const sentences = s => (s.replace(/\b(bzw|inkl|usw|ggf|evtl|etc|max|min|vgl|approx|incl|sog)\./gi, '$1').match(/[\p{L}\p{N}]{3,}[.!?]+["'”“»)]*\s+["'„“«(]*[\p{Lu}\p{N}]/gu) || []).length + 1;
+const sentences = s => (s.replace(/\b(bzw|inkl|usw|ggf|evtl|etc|max|min|vgl|approx|incl|sog)\./gi, '$1').match(/[\p{L}\p{N}]{3,}[.!?…]+["'”“»)]*\s+["'„“«(]*[\p{Lu}\p{N}]/gu) || []).length + 1;
 const words = s => squash(s).toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
 export function problems(r) {
   if (!r || typeof r !== 'object') return ['not a record'];
