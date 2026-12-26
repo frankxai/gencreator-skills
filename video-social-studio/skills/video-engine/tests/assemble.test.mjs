@@ -118,6 +118,55 @@ test('text is data: braces and filter signs are shown, not run', { timeout: 1200
   const r = go(e); assert.equal(r.status, 0, r.stderr);
 });
 
+// Found by a hostile tester; each of these once went through.
+const add = (name, over = {}) => ({ ...clone(records[3]), sha256: hash(path.join(dir, 'footage', name)), description: name, ...over });
+const shot = (name, o) => ({ sha256: hash(path.join(dir, 'footage', name)), file: `footage/${name}`, motion: 'none', ...o });
+const small = (...shots) => ({ schema: 'edit.v1', id: 's', client: 'Musterbetrieb', language: 'de', aspect: '9:16', shots, claims: [], cta: null, audio: null });
+
+test('hostile: --overwrite replaces only its own earlier result', { timeout: 120000 }, () => {
+  const own = path.join(dir, 'own.mp4'); const e = small(shot('hoch.png', { hold_s: 0.5 }));
+  assert.equal(go(e, records, [], own).status, 0); assert.equal(go(e, records, ['--overwrite'], own).status, 0);
+  const clip = path.join(dir, 'footage/clip_hoch.mp4'), was = hash(clip); refuse2(e, clip); assert.equal(hash(clip), was, 'a clip outside the list is safe too');
+  for (const f of ['side.report.json', 'side2.otio']) { fs.writeFileSync(path.join(dir, f), '[]'); refuse2(e, path.join(dir, f.replace(/\.report\.json|\.otio/, '.mp4'))); assert.equal(fs.readFileSync(path.join(dir, f), 'utf8'), '[]'); }
+  fs.mkdirSync(path.join(dir, 'folder.otio')); refuse2(e, path.join(dir, 'folder.mp4')); assert.ok(!fs.existsSync(path.join(dir, 'folder.report.json')));
+  const again = [...records, { ...clone(records[1]), sha256: hash(own) }]; const h = hash(own);
+  const r = go(small({ sha256: h, file: 'own.mp4', in_s: 0, out_s: 0.5 }), again, ['--overwrite'], own); assert.match(r.stderr, /never overwritten/); assert.equal(hash(own), h);
+  function refuse2(edit, out) { const r2 = go(edit, records, ['--overwrite'], out); assert.notEqual(r2.status, 0); assert.match(r2.stderr, /not made by this command/); }
+});
+test('hostile: a mistyped channel stops the run, and empty channels are not a common channel', () => {
+  for (const x of [['--channel=tiktok'], ['--channel'], ['--channel', '']]) refuse(makeEdit(records), records, /option|needs a value/, x);
+  const r = clone(records); r[3].consent.channels = ['instagram', null, '']; r[0].consent.channels = ['youtube', null, '']; refuse(makeEdit(records), r, /no single channel/);
+});
+test('hostile: words for nobody and nothing are no name and no source', () => {
+  for (const w of ['unknown', 'Unbekannt', 'nobody', 'niemand', '-', '?', 'n/a', 'k. A.', '.', '\u200b', 'none']) {
+    refuse(makeEdit(records), change('quadrat.jpg', r => { r.people = 'yes'; r.checked_by = w; }), /no named person/, ['--dry-run']); refuse(edited(e => { e.claims[0].source = w; }), records, /has no source/, ['--dry-run']);
+  }
+  refuse(edited(e => { e.aspect = 'constructor'; }), records, /aspect/); refuse(edited(e => { e.language = 'de-1'; }), records, /language/);
+  refuse(edited(e => { e.audio = { file: 'footage/clip quer.mp4', licence: 'own' }; e.shots = e.shots.slice(2, 3); }), change('clip quer.mp4', r => { r.consent.status = 'withdrawn'; }), /the audio .*withdrawn/);
+});
+test('hostile: clips open on the frame that is on screen at in_s, in every format', { timeout: 180000 }, () => {
+  // Brightness counts the frames: frame n of the original has grey 16 + 3n.
+  const grey = (f, frame) => pixel(f, Math.max(0, frame / 30 - 0.005), 980, 1600)[0];
+  const make = (name, rate, count, x = []) => ff(['-y', '-f', 'lavfi', '-i', `color=black:s=540x960:r=${rate}:d=${count / rate},format=gray,geq=lum='16+${rate > 5 ? 3 : 20}*N'`, '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-preset', 'ultrafast', '-qp', '4', ...x, path.join(dir, 'footage', name)]);
+  make('a.mp4', 30, 75); make('b.ts', 30, 75, ['-g', '250']); make('c.mts', 30, 75, ['-g', '15', '-f', 'mpegts']); make('slow.mp4', 1, 5);
+  const names = ['a.mp4', 'b.ts', 'c.mts']; const reg = [...names, 'slow.mp4'].map(x => add(x, { media: 'video' }));
+  const r = go(small(...names.map(x => shot(x, { in_s: 1.5, out_s: 2.1 })), shot('slow.mp4', { in_s: 3.5, out_s: 5 })), reg); assert.equal(r.status, 0, r.stderr);
+  const want = grey(path.join(dir, 'footage/a.mp4'), 45), end = grey(path.join(dir, 'footage/a.mp4'), 62);
+  names.forEach((x, i) => { assert.ok(Math.abs(grey(r.out, i * 18) - want) <= 3, `${x} opens on ${grey(r.out, i * 18)}, not ${want}`); assert.ok(Math.abs(grey(r.out, i * 18 + 17) - end) <= 3, `${x} ends on ${grey(r.out, i * 18 + 17)}, not ${end}`); });
+  const slow = n => pixel(path.join(dir, 'footage/slow.mp4'), n, 200, 800)[0]; assert.ok(Math.abs(grey(r.out, 54) - slow(3)) <= 4); assert.ok(Math.abs(grey(r.out, 54 + 20) - slow(4)) <= 4);
+});
+test('hostile: turned PNG, clear PNG, % in a name, and no text past a cut', { timeout: 120000 }, () => {
+  const p = x => path.join(dir, 'footage', x); const crc = b => { let c = ~0; for (const v of b) { c ^= v; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0); } return ~c >>> 0; };
+  ff(['-y', '-f', 'lavfi', '-i', 'color=0x3060a0:s=540x960,drawbox=0:ih-100:iw:100:white:fill', '-frames:v', '1', p('kopf.png')]);
+  const png = fs.readFileSync(p('kopf.png')), body = Buffer.concat([Buffer.from('eXIf'), Buffer.from([0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, 3, 0, 0, 0, 0, 0, 0])]);
+  const len = Buffer.alloc(4), sum = Buffer.alloc(4); len.writeUInt32BE(body.length - 4); sum.writeUInt32BE(crc(body)); fs.writeFileSync(p('kopf.png'), Buffer.concat([png.subarray(0, 33), len, body, sum, png.subarray(33)]));
+  ff(['-y', '-f', 'lavfi', '-i', 'color=0xff00ff@0:s=540x960,format=rgba', '-frames:v', '1', p('klar.png')]); fs.copyFileSync(p('quadrat.jpg'), p('foto%03d.jpg'));
+  const reg = ['kopf.png', 'klar.png', 'foto%03d.jpg'].map(x => add(x));
+  const r = go(small(shot('kopf.png', { hold_s: 0.75, label: 'Illustration', title: 'Dach' }), shot('foto%03d.jpg', { hold_s: 0.75 }), shot('klar.png', { hold_s: 0.75 })), reg); assert.equal(r.status, 0, r.stderr);
+  assert.ok(near(pixel(r.out, 0.7, 980, 1890), [0x30, 0x60, 0xa0]), 'the turned PNG stands upright'); assert.ok(near(pixel(r.out, 2, 500, 900), [255, 255, 255], 6), 'clear parts are white');
+  assert.ok(near(pixel(r.out, 23 / 30 - 0.005, 885, 285), COLOURS['quadrat.jpg']), 'the label ends with its shot');
+});
+
 test('a stopped run leaves nothing', { timeout: 120000 }, async () => {
   const before = left(); const out = path.join(dir, 'out stop.mp4'); go(makeEdit(records), records, ['--dry-run']);
   const p = spawn(process.execPath, [VID, 'assemble', path.join(dir, 'edit.json'), '--footage', path.join(dir, 'footage.json'), '--out', out], { env, stdio: 'ignore' });

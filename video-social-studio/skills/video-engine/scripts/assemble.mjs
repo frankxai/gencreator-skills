@@ -16,6 +16,10 @@ const PEOPLE = { people: 'people', plates: 'number plates', address: 'an address
 const FONTS = path.join(path.dirname(fileURLToPath(import.meta.url)), '../assets/fonts');
 const isText = v => typeof v === 'string' && v.trim() !== '';
 const clean = v => (isText(v) ? v.normalize('NFC').replace(/\s+/g, ' ').trim() : null);
+// A name or a source, not a word that stands for having none.
+const NOTHING = new Set(['unknown', 'unbekannt', 'nobody', 'noone', 'niemand', 'none', 'kein', 'keine', 'keiner', 'null', 'nil', 'na', 'ka', 'nichtbekannt', 'notknown', 'undefined', 'todo', 'tbd', 'open', 'offen', 'yes', 'no', 'ja', 'nein', 'true', 'false']);
+const names = v => { if (typeof v !== 'string') return false; const k = v.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''); return k.length >= 2 && !NOTHING.has(k); };
+const channelsOf = r => (Array.isArray(r.consent?.channels) ? r.consent.channels.filter(isText).map(c => c.trim()) : []);
 const num = v => typeof v === 'number' && Number.isFinite(v);
 const even = n => Math.round(n / 2) * 2;
 
@@ -26,20 +30,33 @@ export function sha256(file) {
 }
 
 // Phones store photos sideways plus a note saying how to turn them. ffmpeg versions differ in
-// whether they obey it, so it is read here and applied openly.
-export function jpegOrientation(file) {
-  const fd = fs.openSync(file, 'r'), b = Buffer.alloc(1 << 17); let n; try { n = fs.readSync(fd, b, 0, b.length, 0); } finally { fs.closeSync(fd); }
-  if (n < 4 || b.readUInt16BE(0) !== 0xffd8) return 1;
-  for (let o = 2; o + 4 < n && b[o] === 0xff && b[o + 1] !== 0xda;) {
-    const len = b.readUInt16BE(o + 2);
-    if (b[o + 1] === 0xe1 && b.toString('latin1', o + 4, o + 8) === 'Exif' && o + 2 + len <= n) {
-      const t = o + 10, le = b[t] === 0x49, u16 = p => (le ? b.readUInt16LE(p) : b.readUInt16BE(p)), u32 = p => (le ? b.readUInt32LE(p) : b.readUInt32BE(p));
-      const ifd = t + u32(t + 4); if (ifd + 2 > n) return 1;
-      for (let i = 0; i < u16(ifd) && ifd + 14 + i * 12 <= n; i++) if (u16(ifd + 2 + i * 12) === 0x112) { const v = u16(ifd + 10 + i * 12); return v >= 1 && v <= 8 ? v : 1; }
+// whether they obey it, so it is read here and applied openly. JPEG, PNG, WebP and TIFF.
+export function orientation(file) {
+  const fd = fs.openSync(file, 'r'), size = fs.fstatSync(fd).size;
+  const read = (at, n) => { const b = Buffer.alloc(Math.max(0, Math.min(n, size - at))); fs.readSync(fd, b, 0, b.length, at); return b; };
+  const tiff = at => {
+    const h = read(at, 8); if (h.length < 8) return 1; const le = h[0] === 0x49;
+    const u16 = (b, p) => (le ? b.readUInt16LE(p) : b.readUInt16BE(p)), u32 = (b, p) => (le ? b.readUInt32LE(p) : b.readUInt32BE(p));
+    const ifd = at + u32(h, 4), c = read(ifd, 2); if (c.length < 2) return 1;
+    const e = read(ifd + 2, u16(c, 0) * 12);
+    for (let o = 0; o + 12 <= e.length; o += 12) if (u16(e, o) === 0x112) { const v = u16(e, o + 8); return v >= 1 && v <= 8 ? v : 1; }
+    return 1;
+  };
+  try {
+    const h = read(0, 12), name = h.toString('latin1');
+    if (h.length < 12) return 1;
+    if (/^(II\*\0|MM\0\*)/.test(name)) return tiff(0);
+    if (name.startsWith('\x89PNG')) { for (let o = 8, c; (c = read(o, 8)).length === 8; o += 12 + c.readUInt32BE(0)) if (c.toString('latin1', 4) === 'eXIf') return tiff(o + 8); return 1; }
+    if (name.startsWith('RIFF') && name.endsWith('WEBP')) { for (let o = 12, c; (c = read(o, 14)).length >= 8; o += 8 + c.readUInt32LE(4) + (c.readUInt32LE(4) % 2)) if (c.toString('latin1', 0, 4) === 'EXIF') return tiff(o + 8 + (c.toString('latin1', 8, 12) === 'Exif' ? 6 : 0)); return 1; }
+    if (h.readUInt16BE(0) !== 0xffd8) return 1;
+    for (let o = 2, c; (c = read(o, 10)).length === 10 && c[0] === 0xff;) {
+      if (c[1] === 0xff) { o++; continue; } // fill bytes are allowed before a marker
+      if (c[1] === 0xda || c[1] === 0xd9) break;
+      if (c[1] === 0xe1 && c.toString('latin1', 4, 8) === 'Exif') return tiff(o + 10);
+      o += 2 + c.readUInt16BE(2);
     }
-    o += 2 + len;
-  }
-  return 1;
+    return 1;
+  } finally { fs.closeSync(fd); }
 }
 const TURN = { 1: '', 2: 'hflip,', 3: 'hflip,vflip,', 4: 'vflip,', 5: 'transpose=0,', 6: 'transpose=1,', 7: 'transpose=3,', 8: 'transpose=2,' };
 
@@ -59,14 +76,14 @@ function findFile(base, file) {
 export function checkConsent(records, channel) {
   const p = [];
   for (const r of records) {
-    const c = r.consent || {}; const channels = Array.isArray(c.channels) ? c.channels.filter(isText) : [];
+    const c = r.consent || {}, channels = channelsOf(r);
     if (c.status === 'refused') p.push('consent was refused');
     else if (c.status === 'withdrawn') p.push('consent was withdrawn');
     else if (c.status !== 'granted') p.push('consent is missing (status is not "granted")');
     else if (!channels.length) p.push('consent names no channel, so it can be shown nowhere');
     else if (channel && !channels.includes(channel)) p.push(`consent does not cover ${channel} (only ${channels.join(', ')})`);
     const open = Object.keys(PEOPLE).filter(k => r[k] !== 'no');
-    if (open.length && !isText(r.checked_by)) p.push(`${open.map(k => `${PEOPLE[k]}: ${r[k] === 'yes' ? 'yes' : 'unknown'}`).join(', ')}, and no named person has checked it (checked_by)`);
+    if (open.length && !names(r.checked_by)) p.push(`${open.map(k => `${PEOPLE[k]}: ${r[k] === 'yes' ? 'yes' : 'unknown'}`).join(', ')}, and no named person has checked it (checked_by)`);
   }
   return [...new Set(p)];
 }
@@ -99,7 +116,7 @@ function layout(shot, box, fonts, accent, warn) {
     if (!f) problems.push(`the title "${shot.title}" is too long. Three short lines are the limit`);
     else {
       const step = f.px * 1.02, lead = fonts.title.ascent(f.px) - f.px * 0.76; // capitals start at y
-      f.lines.forEach((text, i) => add({ kind: 'text', x: box.x - f.px * 0.03, y: y + i * step - lead, px: f.px, font: fonts.title, text, color: PAPER }));
+      f.lines.forEach((text, i) => add({ kind: 'text', x: box.x - fonts.title.bearing(text, f.px), y: y + i * step - lead, px: f.px, font: fonts.title, text, color: PAPER }));
       y += f.lines.length * step + f.px * 0.12;
     }
     if (shot.link) {
@@ -166,29 +183,38 @@ export async function assemble({ editFile, footageFile, out, channel, dry, overw
   const edit = readJson(editFile, 'shot list', die); const register = readJson(footageFile, 'footage register', die);
   const problems = [], warnings = []; const bad = (n, msg) => problems.push(n ? `shot ${n}: ${msg}` : msg);
   if (!edit || Array.isArray(edit) || edit.schema !== 'edit.v1') die('the shot list is not in the edit.v1 format (schema must be "edit.v1").');
-  const records = Array.isArray(register) ? register : ['records', 'footage', 'items'].map(k => register?.[k]).find(Array.isArray) || (register?.schema === 'footage.v1' ? [register] : null);
-  if (!records) die('the footage register is not a list of footage.v1 records.');
-  if (!FRAMES[edit.aspect]) die(`aspect must be one of ${Object.keys(FRAMES).join(', ')}; the list says ${JSON.stringify(edit.aspect)}.`);
+  const lists = Array.isArray(register) ? [register] : register?.schema === 'footage.v1' ? [[register]] : ['records', 'footage', 'items'].map(k => register?.[k]).filter(Array.isArray);
+  const records = lists.flat(); if (!lists.length) die('the footage register is not a list of footage.v1 records.');
+  if (!Object.hasOwn(FRAMES, String(edit.aspect))) die(`aspect must be one of ${Object.keys(FRAMES).join(', ')}; the list says ${JSON.stringify(edit.aspect)}.`);
   if (!Array.isArray(edit.shots) || !edit.shots.length) die('the shot list has no shots.');
   const [W, H] = FRAMES[edit.aspect]; const base = path.dirname(path.resolve(editFile));
   const accent = edit.accent ?? '#F2B33D'; if (!/^#[0-9a-f]{6}$/i.test(accent)) bad(0, 'accent must be a colour such as #F2B33D');
-  if (!/^[a-z]{2,3}(-[a-z0-9]+)*$/i.test(edit.language || '')) bad(0, 'language must be a code such as de or en');
+  let locale = null; try { [locale] = Intl.getCanonicalLocales(edit.language || ''); } catch { /* reported below */ }
+  if (!locale) bad(0, 'language must be a code such as de or en');
 
   // Output: three files side by side. The video is moved into place last.
   if (!/\.mp4$/i.test(out)) die('--out must end in .mp4.');
   const outs = { video: out, report: out.replace(/\.mp4$/i, '.report.json'), timeline: out.replace(/\.mp4$/i, '.otio') };
   for (const f of Object.values(outs)) if (fs.existsSync(f) && !overwrite) die(`${f} already exists. Pick a new name, or add --overwrite if you really want to replace it.`);
 
+  // --overwrite is for an earlier result of this command, never for anything else.
+  const json = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+  for (const [kind, f] of Object.entries(outs)) {
+    if (!fs.existsSync(f)) continue;
+    const old = fs.statSync(f).isFile() && (kind === 'timeline' ? json(f)?.metadata?.video_social_studio : json(outs.report)?.schema === 'assembly-report.v1' && (kind === 'report' || json(outs.report).video_sha256 === sha256(f)));
+    if (!old) die(`${f} was not made by this command, or was changed since. It is not replaced, even with --overwrite. Pick a new name.`);
+  }
+
   // Claims
   if (edit.claims !== undefined && edit.claims !== null && !Array.isArray(edit.claims)) bad(0, 'claims must be a list');
   const claims = Array.isArray(edit.claims) ? edit.claims : [];
-  claims.forEach((c, i) => { if (!isText(c?.text)) bad(0, `claim ${i + 1} has no text`); else if (!isText(c.source) || /^(unknown|unbekannt|null|n\/?a|-|\?|todo|tbd)$/i.test(c.source.trim())) bad(0, `the claim "${clean(c.text)}" has no source. Name where the fact comes from, or take it out`); });
+  claims.forEach((c, i) => { if (!isText(c?.text)) bad(0, `claim ${i + 1} has no text`); else if (!names(c.source)) bad(0, `the claim "${clean(c.text)}" has no source. Name where the fact comes from, or take it out`); });
 
   // Shots
   const seen = new Map(); let clock = 0; const channelSets = [];
   const shots = edit.shots.map((s, i) => {
     const n = i + 1; if (!s || typeof s !== 'object') { bad(n, 'is empty'); return null; }
-    const shot = { n, first: i === 0, last: i === edit.shots.length - 1, language: edit.language, motion: s.motion ?? 'none', focus: s.focus ?? 'center', sha256: String(s.sha256 ?? '').toLowerCase(), file: s.file };
+    const shot = { n, first: i === 0, last: i === edit.shots.length - 1, language: locale || 'en', motion: s.motion ?? 'none', focus: s.focus ?? 'center', sha256: String(s.sha256 ?? '').toLowerCase(), file: s.file };
     for (const k of ['caption', 'title', 'kicker', 'label']) { if (s[k] !== undefined && s[k] !== null && typeof s[k] !== 'string') bad(n, `${k} must be text`); shot[k] = clean(s[k]); }
     if (!MOTIONS.includes(shot.motion)) bad(n, `motion must be ${MOTIONS.join(', ')}`);
     if (!['left', 'center', 'right'].includes(shot.focus)) bad(n, 'focus must be left, center or right');
@@ -203,19 +229,19 @@ export async function assemble({ editFile, footageFile, out, channel, dry, overw
     if (!mine.length) { bad(n, `${s.file} is not in the footage register, so there is no consent for it`); return null; }
     if (mine.some(r => r.schema !== 'footage.v1')) bad(n, 'its register entry is not in the footage.v1 format');
     checkConsent(mine, channel).forEach(p => bad(n, `${s.file}: ${p}`));
-    mine.forEach(r => channelSets.push(new Set(Array.isArray(r.consent?.channels) ? r.consent.channels : [])));
+    mine.forEach(r => channelSets.push(new Set(channelsOf(r))));
     const info = probe(shot.path); if (!info.width || !info.height) { bad(n, `${s.file} has no picture`); return null; }
     shot.still = mine[0].media === 'image' || ['png', 'mjpeg', 'webp', 'bmp', 'tiff'].includes(info.videoCodec) && !(info.duration > 0.1);
     if (shot.still) {
       if (!num(s.hold_s) || s.hold_s < 0.5) { bad(n, 'a photo needs hold_s of at least 0.5 seconds'); return null; }
       if (s.in_s != null || s.out_s != null) bad(n, 'a photo has hold_s, not in_s and out_s');
-      shot.seconds = s.hold_s; shot.turn = jpegOrientation(shot.path);
+      shot.seconds = s.hold_s; shot.alpha = /^(rgba|argb|bgra|abgr|ya|pal8|yuva|gbrap)/.test(info.pixels || ''); shot.turn = orientation(shot.path);
       [shot.w, shot.h] = shot.turn >= 5 ? [info.height, info.width] : [info.width, info.height];
     } else {
       if (s.hold_s != null) bad(n, 'a clip has in_s and out_s, not hold_s');
       if (!num(s.in_s) || !num(s.out_s) || s.in_s < 0 || s.out_s - s.in_s < 0.5) { bad(n, 'a clip needs in_s and out_s at least 0.5 seconds apart'); return null; }
       if (s.out_s > info.duration + 0.05) bad(n, `out_s is ${s.out_s} but ${s.file} ends at ${info.duration.toFixed(2)}`);
-      shot.in_s = s.in_s; shot.out_s = s.out_s; shot.seconds = s.out_s - s.in_s; [shot.w, shot.h] = [info.width, info.height]; shot.transfer = info.transfer;
+      shot.in_s = s.in_s; shot.out_s = s.out_s; shot.seconds = s.out_s - s.in_s; [shot.w, shot.h] = [info.width, info.height]; shot.transfer = info.transfer; shot.format = info.format;
     }
     shot.fit = s.fit ?? (edit.aspect === '9:16' && mine.some(r => r.vertical_ok === false) ? 'blur' : 'crop');
     if (Math.max(W / shot.w, H / shot.h) > 1.6 && shot.fit === 'crop') warnings.push(`shot ${n}: ${s.file} is small (${shot.w} x ${shot.h}) and will look soft`);
@@ -240,8 +266,13 @@ export async function assemble({ editFile, footageFile, out, channel, dry, overw
     const f = isText(edit.audio.file) && findFile(base, edit.audio.file);
     if (!isText(edit.audio.licence)) bad(0, 'the audio has no licence. Say what allows its use, or set audio to null');
     if (!f) bad(0, `can't find the audio file ${edit.audio.file ?? ''}`);
-    else { const a = probe(f); if (!a.hasAudio) bad(0, `${edit.audio.file} has no sound in it`); else { audio = { path: f, file: edit.audio.file, licence: clean(edit.audio.licence), sha256: sha256(f), duration: a.duration }; if (a.duration < seconds - 0.1) warnings.push(`the audio ends after ${a.duration.toFixed(1)} s; the rest is silent`); } }
+    else { const mine = records.filter(r => String(r?.sha256 ?? '').toLowerCase() === sha256(f)); checkConsent(mine, channel).forEach(p => bad(0, `the audio ${edit.audio.file}: ${p}`)); mine.forEach(r => channelSets.push(new Set(channelsOf(r)))); const a = probe(f); if (!a.hasAudio) bad(0, `${edit.audio.file} has no sound in it`); else { audio = { path: f, file: edit.audio.file, licence: clean(edit.audio.licence), sha256: sha256(f), duration: a.duration }; if (a.duration < seconds - 0.1) warnings.push(`the audio ends after ${a.duration.toFixed(1)} s; the rest is silent`); } }
   }
+
+  // An earlier result can itself be a shot of this list.
+  const real = f => { try { return fs.realpathSync(f); } catch { return path.resolve(f); } };
+  const inputs = new Set([editFile, footageFile, audio?.path, ...shots.map(s => s?.path)].filter(Boolean).map(real));
+  for (const f of Object.values(outs)) if (inputs.has(real(f))) die(`${f} is used by this shot list. Originals are never overwritten; pick a new name.`);
 
   // Words
   const font = (f, family, bold) => loadFont(path.join(FONTS, f), family, bold);
@@ -268,7 +299,7 @@ export async function assemble({ editFile, footageFile, out, channel, dry, overw
   const tidy = () => { if (!dry) { fs.rmSync(tmp, { recursive: true, force: true }); for (const f of made) fs.rmSync(f, { force: true }); } };
   let child = null, stopped = false; process.on('exit', tidy);
   // Not the synchronous runner: node could not hear Ctrl-C while it waits.
-  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { stopped = true; if (child) child.kill('SIGKILL'); else process.exit(130); });
+  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT']) process.on(s, () => { stopped = true; if (child) child.kill('SIGKILL'); else process.exit(130); });
   const ff = args => new Promise(done => {
     const all = ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', ...args]; show('ffmpeg', all); if (dry) return done();
     let err = ''; child = spawn('ffmpeg', all, { cwd: tmp, stdio: ['ignore', 'ignore', 'pipe'] });
@@ -287,20 +318,25 @@ export async function assemble({ editFile, footageFile, out, channel, dry, overw
     const plan = motionPlan(s.motion, s.w, s.h, W, H, s.fit === 'blur'); const { cw, ch } = plan;
     const x = s.focus === 'left' ? '0' : s.focus === 'right' ? 'iw-ow' : '(iw-ow)/2';
     const hdr = ['arib-std-b67', 'smpte2084'].includes(s.transfer) ? 'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,' : '';
-    const pre = `[0:v]${s.still ? TURN[s.turn] : ''}${hdr}scale=trunc(iw*sar/2)*2:trunc(ih/2)*2,setsar=1`;
+    // Clear parts of a picture stand on white; what is stored beneath them is never shown.
+    const paper = s.alpha ? 'format=rgba,split[top][under];[under]drawbox=0:0:iw:ih:white:fill:replace=1[white];[white][top]overlay,' : '';
+    const pre = `[0:v]${paper}${s.still ? TURN[s.turn] : ''}${hdr}scale=trunc(iw*sar/2)*2:trunc(ih/2)*2,setsar=1`;
     const colour = 'out_color_matrix=bt709:out_range=tv';
     const cover = `scale=${cw}:${ch}:force_original_aspect_ratio=increase:flags=lanczos:${colour},crop=${cw}:${ch}:${x}:(ih-oh)/2,format=yuv420p`;
     const canvas = s.fit === 'blur'
       ? `${pre},split[p][q];[p]${cover},boxblur=30:3,eq=brightness=-0.08[bg];[q]scale=${cw}:${ch}:force_original_aspect_ratio=decrease:flags=lanczos:${colour},format=yuv420p[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,format=yuv420p`
       : `${pre},${cover}`;
+    // Seeking can land late in some files and skips the frame already on screen, so decoding starts
+    // earlier (from the very start in stream formats) and fps picks what is on screen at in_s.
+    const seek = !s.still && s.in_s > 20 && /mp4|matroska/.test(s.format) ? s.in_s - 10 : 0, local = s.still ? 0 : +(s.in_s - seek).toFixed(6);
     // A still is decoded and scaled once, then repeated.
-    const times = s.still ? `,loop=loop=-1:size=1:start=0,setpts=N/${FPS}/TB,fps=${FPS}` : `,setpts=PTS-STARTPTS,fps=${FPS},tpad=stop_mode=clone:stop_duration=0.2`;
+    const times = s.still ? `,loop=loop=-1:size=1:start=0,setpts=N/${FPS}/TB,fps=${FPS}` : `,setpts=PTS-${local}/TB,fps=${FPS}:start_time=0,tpad=stop_mode=clone:stop_duration=2`;
     const move = moveFilter(plan, W, H, s.frames);
     let graph = `${canvas}${times},${move}${move ? `scale=${W}:${H}:flags=lanczos,` : ''}setsar=1,format=yuv420p`;
     // A soft shade behind the title only, so white type stays readable on a bright photo.
     if (s.title) graph += `[pic];color=c=black:s=${W}x${H}:r=${FPS}:d=0.04,format=yuva420p,geq=lum=16:cb=128:cr=128:a='168*pow(max(0,1-Y/${Math.round(H * 0.55)}),0.8)'[shade];[pic][shade]overlay=eof_action=repeat,format=yuv420p`;
     let input = s.path; if (s.still) { input = `photo${s.n}${path.extname(s.path).toLowerCase()}`; if (!dry) fs.copyFileSync(s.path, path.join(tmp, input)); }
-    await ff([...(s.still ? ['-noautorotate'] : ['-ss', String(s.in_s)]), '-i', input, '-filter_complex', `${graph}[v]`, '-map', '[v]', '-frames:v', String(s.frames), '-an', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '6', ...exact, `shot${s.n}.mkv`]);
+    await ff([...(s.still ? ['-noautorotate'] : seek ? ['-ss', String(seek)] : []), '-i', input, '-filter_complex', `${graph}[v]`, '-map', '[v]', '-frames:v', String(s.frames), '-an', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '6', ...exact, `shot${s.n}.mkv`]);
     if (!dry) { const got = Number(run('ffprobe', ['-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', path.join(tmp, `shot${s.n}.mkv`)], { capture: true, quiet: true }).stdout.trim()); if (got !== s.frames) die(`shot ${s.n} came out with ${got} frames instead of ${s.frames}. Is ${s.file} damaged, or shorter than it says?`); }
   }
   const sound = audio ? `[1:a:0]atrim=duration=${seconds},asetpts=PTS-STARTPTS,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,aformat=channel_layouts=stereo,afade=t=out:st=${Math.max(0, Math.min(seconds, audio.duration) - 0.6).toFixed(3)}:d=0.6,apad,atrim=duration=${seconds}[a]` : `[1:a:0]atrim=duration=${seconds}[a]`;
@@ -311,6 +347,8 @@ export async function assemble({ editFile, footageFile, out, channel, dry, overw
   if (dry) { console.log(JSON.stringify({ dry_run: true, seconds, shots: shots.map(s => ({ n: s.n, file: s.file, start_s: +s.start.toFixed(3), end_s: +s.end.toFixed(3) })), channels, warnings }, null, 1)); return; }
   const result = probe(part);
   if (Math.abs(result.duration - clock) > 0.2) die(`the finished video is ${result.duration.toFixed(2)} s but the list adds up to ${clock.toFixed(2)} s. Nothing was written.`);
+  // Originals must still be the ones that were checked.
+  for (const [f, h] of [...seen, ...(audio ? [[audio.path, audio.sha256]] : [])]) if (sha256(f) !== h) die(`${f} changed while the video was being made. Nothing was written.`);
   const report = {
     schema: 'assembly-report.v1', edit_id: edit.id ?? null, client: edit.client ?? null, language: edit.language, aspect: edit.aspect,
     video: path.basename(out), video_sha256: sha256(part), duration_s: result.duration, listed_s: +clock.toFixed(3), frames, fps: FPS, width: W, height: H,

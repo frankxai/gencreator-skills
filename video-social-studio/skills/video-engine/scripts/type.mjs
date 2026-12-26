@@ -22,6 +22,8 @@ export function loadFont(file, family, bold) {
   return {
     family, bold, has: ch => map.has(ch.codePointAt(0)),
     width: (text, px, spacing = 0) => [...text].reduce((w, ch) => w + (adv(map.get(ch.codePointAt(0)) ?? 0) / upem) * px + spacing, 0),
+    // The gap before the first letter, so that its ink can start exactly at the margin.
+    bearing: (text, px) => { const g = map.get(text.codePointAt(0)) ?? 0; return (b.readInt16BE(t.hmtx + (g < nH ? g * 4 + 2 : nH * 4 + (g - nH) * 2)) / upem) * px; },
     // libass sizes a font by its full line height; designers size it by the em. This converts.
     size: px => (px * (asc + desc)) / upem, ascent: px => (px * asc) / upem,
   };
@@ -69,13 +71,15 @@ export const INK = '#14171A', PAPER = '#FFFFFF';
 
 // items: { kind: 'text', x, y, px, font, text, color, spacing } or { kind: 'box', x, y, w, h, r, color, alpha }
 // with start and end in seconds. y is the top of the line.
-export function assFile(W, H, items) {
+// Times are moved back half a frame: ASS rounds to 1/100 s, which must never cross a cut.
+export function assFile(W, H, items, fps = 30) {
+  const at = s => time(Math.max(0, s - 0.5 / fps));
   const head = `[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\nWrapStyle: 2\nScaledBorderAndShadow: yes\nYCbCr Matrix: TV.709\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Base,Instrument Sans,40,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
   return head + items.map(i => {
     const fade = i.fade ? `\\fad(${i.fade},0)` : '';
     const base = `{\\an7\\pos(${r1(i.x)},${r1(i.y)})\\1c${colour(i.color)}${i.alpha ? `\\1a&H${i.alpha}&` : ''}${fade}`;
     const body = i.kind === 'box' ? `${base}\\p1}${box(i.w, i.h, i.r)}{\\p0}`
       : `${base}\\fn${i.font.family}\\b${i.font.bold ? 1 : 0}\\fs${+i.font.size(i.px).toFixed(2)}\\fsp${i.spacing || 0}}${escape(i.text)}`;
-    return `Dialogue: ${i.kind === 'box' ? 0 : 1},${time(i.start)},${time(i.end)},Base,,0,0,0,,${body}`;
+    return `Dialogue: ${i.kind === 'box' ? 0 : 1},${at(i.start)},${at(i.end)},Base,,0,0,0,,${body}`;
   }).join('\n') + '\n';
 }

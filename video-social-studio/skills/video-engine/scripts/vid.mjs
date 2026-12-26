@@ -74,7 +74,9 @@ function safeOut(input, out) {
 
 export function probe(file) {
   if (!fs.existsSync(file)) die(`no such file: ${file}`);
-  const r = run('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', file], { capture: true });
+  // In a photo's name ffmpeg reads % as a counter unless told otherwise.
+  const plain = /%/.test(file) && /\.(jpe?g|png|webp|tiff?|bmp)$/i.test(file) ? ['-f', 'image2', '-pattern_type', 'none'] : [];
+  const r = run('ffprobe', ['-v', 'error', ...plain, '-print_format', 'json', '-show_streams', '-show_format', file], { capture: true });
   if (r.status !== 0) die(`ffprobe could not read ${file}`);
   const j = JSON.parse(r.stdout);
   const v = j.streams.find(s => s.codec_type === 'video');
@@ -85,7 +87,7 @@ export function probe(file) {
   return {
     file, duration: Number(j.format.duration), sizeMB: +(Number(j.format.size) / 1048576).toFixed(1),
     width: swap ? v?.height : v?.width, height: swap ? v?.width : v?.height,
-    fps: d ? +(n / d).toFixed(2) : null, videoCodec: v?.codec_name, audioCodec: a?.codec_name, hasAudio: !!a, rotation, transfer: v?.color_transfer,
+    fps: d ? +(n / d).toFixed(2) : null, videoCodec: v?.codec_name, audioCodec: a?.codec_name, hasAudio: !!a, rotation, transfer: v?.color_transfer, pixels: v?.pix_fmt, format: j.format.format_name,
   };
 }
 
@@ -486,10 +488,20 @@ const commands = {
 
   // Builds a video from a shot list. The rules and the layout live in assemble.mjs.
   assemble() {
-    const footage = flag('footage');
+    // Read strictly: a mistyped --channel must stop the run, not switch the check off.
+    const o = {}, files = [];
+    for (let i = 1; i < argv.length; i++) {
+      const a = argv[i], k = a.slice(2);
+      if (!a.startsWith('--')) files.push(a);
+      else if (['dry-run', 'overwrite'].includes(k)) o[k] = true;
+      else if (!['footage', 'out', 'channel'].includes(k)) die(`unknown option ${a}. Write a space between an option and its value, such as --channel instagram.`, 2);
+      else if (!argv[i + 1]?.trim() || argv[i + 1].startsWith('--')) die(`${a} needs a value`, 2);
+      else o[k] = argv[++i];
+    }
+    if (files.length !== 1) die('assemble takes one shot list. See references/assemble.md for usage.', 2);
     return assemble({
-      editFile: needFile(positional[0]), footageFile: needFile(need(footage, '--footage')), out: need(flag('out') || (DRY && 'dry-run-output.mp4'), '--out'),
-      channel: flag('channel'), dry: DRY, overwrite: has('overwrite'), run, show, probe, die,
+      editFile: needFile(files[0]), footageFile: needFile(need(o.footage, '--footage')), out: need(o.out || (DRY && 'dry-run-output.mp4'), '--out'),
+      channel: o.channel?.trim(), dry: DRY, overwrite: !!o.overwrite, run, show, probe, die,
     });
   },
 

@@ -49,8 +49,12 @@ If anything is wrong it lists every problem at once, exits with a code other tha
 - Consent is missing, refused or withdrawn, names no channel, or no single channel covers all shots.
   With `--channel`, consent must cover that channel.
 - People, plates or address are `yes`, `unknown` or not filled in, and `checked_by` names nobody.
+  "unknown" or "nobody" is not a name.
 - A claim has no source, or the audio has no licence.
 - A text does not fit, or the typeface has no sign for it, such as an emoji.
+
+The same consent rules hold for an audio file that is in the register. `--overwrite` only replaces
+an earlier, unchanged result of this command.
 
 If the register lists the same file twice, every entry must pass.
 
@@ -70,5 +74,7 @@ the same everywhere. In 9:16 all text stays in the shared safe box of `platform-
 - "The same file" was checked on one computer. Another ffmpeg version may encode differently.
 - Hard cuts only. No clip sound, no transitions, no right-to-left or Asian scripts.
 - iPhone HEIC photos need converting to JPEG first with most ffmpeg versions.
+- Photos with clear parts stand on white.
+- `in_s` counts from the start of the file and is met to the nearest 1/30 second.
 - HDR phone clips are converted, which needs an ffmpeg with the `zscale` filter.
 - The `.otio` file holds full paths of this computer. Check that before you pass it on.
