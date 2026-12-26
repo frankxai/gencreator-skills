@@ -75,4 +75,6 @@ $ git ls-remote https://github.com/frankxai/gencreator-skills refs/heads/main
 
 ## Pull requests
 
-`gh api repos/frankxai/gencreator-skills` reports push and admin permission. Only the REST API works here (`gh api`), not `gh pr`. No pull request was opened from this branch by design. The result of the first real attempt is added below when it happens.
+`gh api repos/frankxai/gencreator-skills` reports push and admin permission. Only the REST API works here (`gh api`), not `gh pr`. No pull request was opened from this branch by design. The first real attempts worked: drafts 18 and 19 were opened with `gh api repos/{owner}/{repo}/pulls`. Branch names starting with `claude/` were accepted.
+
+Hosts also refused: apify.com, docs.apify.com, api.apify.com, www.facebook.com, help.instagram.com, images.unsplash.com. raw.githubusercontent.com answers.
