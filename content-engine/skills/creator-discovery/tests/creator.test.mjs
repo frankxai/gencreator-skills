@@ -69,6 +69,7 @@ test('counts and scores of people are refused', () => {
 
 test('quotes are short, dates are real, one line is one sentence', () => {
   passes(c => { c.processNotes[0].quote = words(25); }); fails(c => { c.processNotes[0].quote = words(26); }, /quotes 26 words/); fails(c => { c.processNotes[0].quote = ''; }, /quote is empty/);
+  passes(c => { c.processNotes[0].claim = `Says the page: "${words(25)}"`; }); fails(c => { c.processNotes[0].claim = `Says the page: "${words(26)}"`; }, /processNotes\[1\]\.claim quotes 26 words/);
   fails(c => { c.openMaterial = `The page says "${words(26)}"`; }, /openMaterial quotes 26 words/);
   for (const d of ['2017', '2017-09', '2017-09-20', null]) passes(c => { c.processNotes[0].sourceDate = d; }, d); for (const d of ['2017-13', '2017-02-30', 'last year', '']) fails(c => { c.processNotes[0].sourceDate = d; }, /sourceDate is/, d);
   passes(c => { c.corrections = [{ date: '2026-12-27', was: '2013', now: '2014' }]; }); fails(c => { c.corrections = [{ date: '2026-02-30', was: 'a', now: 'b' }]; }, /corrections\[1\]\.date/); fails(c => { c.corrections = [{ date: '2026-12-27', was: '', now: 'b' }]; }, /was is empty/);

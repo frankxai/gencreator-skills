@@ -41,8 +41,8 @@ test('every spoken line rests on material or is an opinion', () => {
 });
 
 test('a spoken number stands in the material that the line names', () => {
-  for (const [say, text] of [['It took 25 rounds.', 'There were twenty-five rounds.'], ['It took twenty-five rounds.', '25 rounds'], ['Es waren fünfundzwanzig.', '25 Stück'], ['50,000 people', '50K people'], ['3,4 Mio. Menschen', '3400000'], ['at 0:45', 'cut at 0:45'], ['two hundred and fifty', '250'], ['dreitausendfünfhundert', '3.500 Euro'], ['No one came, one of them left.', 'nobody'], ['Version v2 on H264', 'nothing'], ['It is from nineteen seventy-four.', 'built in 1974'], ['in twenty nineteen', '2019'], ['We sank twice.', 'sank 2 times'], ['An elf came by.', 'nothing'], ['Wir waren elf.', '11 people']]) assert.deepEqual(check(one(say, ['m1'], text)).problems, [], say);
-  for (const [say, text] of [['It took 26 rounds.', 'There were 25 rounds.'], ['Es waren sechsundzwanzig.', '25 Stück'], ['fifty people', 'many people'], ['50 people', '50K people'], ['a hundred people', 'ninety people'], ['4.8 times', '4.7 times'], ['3D shots', 'shots'], ['a million', 'many'], ['We sank twice.', 'we sank'], ['nineteen seventy-four', '1975']]) assert.match(check(one(say, ['m1'], text)).problems.join(), /not in the material it names/, say);
+  for (const [say, text] of [['It took 25 rounds.', 'There were twenty-five rounds.'], ['It took twenty-five rounds.', '25 rounds'], ['Es waren fünfundzwanzig.', '25 Stück'], ['50,000 people', '50K people'], ['3,4 Mio. Menschen', '3400000'], ['at 0:45', 'cut at 0:45'], ['two hundred and fifty', '250'], ['dreitausendfünfhundert', '3.500 Euro'], ['No one came, one of them left.', 'nobody'], ['Version v2 on H264', 'nothing'], ['It is from nineteen seventy-four.', 'built in 1974'], ['in twenty nineteen', '2019'], ['We sank twice.', 'sank 2 times'], ['An elf came by.', 'nothing'], ['Wir waren elf.', '11 people'], ['It took twenty-one rounds.', '21 rounds']]) assert.deepEqual(check(one(say, ['m1'], text)).problems, [], say);
+  for (const [say, text] of [['It took 26 rounds.', 'There were 25 rounds.'], ['It took twenty-one rounds.', '20 rounds'], ['Es waren sechsundzwanzig.', '25 Stück'], ['fifty people', 'many people'], ['50 people', '50K people'], ['a hundred people', 'ninety people'], ['4.8 times', '4.7 times'], ['3D shots', 'shots'], ['a million', 'many'], ['We sank twice.', 'we sank'], ['nineteen seventy-four', '1975']]) assert.match(check(one(say, ['m1'], text)).problems.join(), /not in the material it names/, say);
   fails(s => { s.lines[2].uses = ['m1']; }, /line 3 says "2,100"/, 'the number is in another fact than the one named');
   assert.match(check(one('It is worth 10 of the others.', 'opinion', '10')).problems.join(), /is an opinion but says the number "10"/); assert.deepEqual(check(one('I like it more.', 'opinion')).problems, []);
   assert.deepEqual(numbersIn('constructor __proto__ hundredth'), []);
@@ -114,6 +114,27 @@ test('sheet writes a plain recording sheet and keeps what exists', () => {
   const copy = file('copy.json', JSON.stringify(good())); assert.equal(tool('sheet', copy, '--out', copy, '--overwrite').status, 2, 'never the input'); assert.equal(tool('sheet', EXAMPLE).status, 2, 'needs --out');
   const bad = path.join(tmp, 'no.md'); assert.equal(tool('sheet', file('b.json', JSON.stringify(edit(s => { s.mine = ''; }))), '--out', bad).status, 1); assert.equal(fs.existsSync(bad), false, 'nothing is written for a broken script');
   tool('sheet', file('inj.json', JSON.stringify(edit(s => { s.lines[0].show = '<script>|x|\n# Head'; }))), '--out', bad); assert.match(fs.readFileSync(bad, 'utf8'), /\\<script\\>\\\|x\\\| # Head/);
+});
+
+test('sheet times round up into the next second or minute instead of showing 60', () => {
+  const s = edit(x => {
+    x.own.seconds = 70;
+    x.lines = [
+      { at: 0, seconds: 9.96, say: '', show: 'A desk.', uses: [] },
+      { at: 9.96, seconds: 0.04, say: '', show: 'A hand.', uses: [] },
+      { at: 10, seconds: 49.96, say: '', show: 'A wall.', uses: [] },
+      { at: 59.96, seconds: 0.04, say: '', show: 'A door.', uses: [] },
+      { at: 60, seconds: 9.96, say: '', show: 'A roof.', uses: [] },
+      { at: 69.96, seconds: 0.04, say: '', show: 'A road.', uses: [] },
+    ];
+  });
+  const out = path.join(tmp, 'rund.md'); const r = tool('sheet', file('round.json', JSON.stringify(s)), '--genome', GENOME, '--out', out); assert.equal(r.status, 0, r.stderr);
+  const t = fs.readFileSync(out, 'utf8');
+  assert.match(t, /\| 0:10 \| 0\.04 s \| _say nothing_ \| A hand\. \|/);
+  assert.match(t, /\| 1:00 \| 0\.04 s \| _say nothing_ \| A door\. \|/);
+  assert.match(t, /\| 1:10 \| 0\.04 s \| _say nothing_ \| A road\. \|/);
+  assert.match(t, /1:10 long\. 0 spoken words\./);
+  assert.doesNotMatch(t, /0:09\.10|0:59\.10|1:60|0:60/);
 });
 
 test('files that cannot be read give code 2 and a plain sentence', () => {

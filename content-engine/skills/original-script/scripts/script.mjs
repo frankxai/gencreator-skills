@@ -110,6 +110,7 @@ const AGAIN = { twice: 2, thrice: 3, zweimal: 2, dreimal: 3, viermal: 4 };
 const GERMAN = /(?<!\p{L})(und|der|das|ist|nicht|ich|wir|es|waren|mit)(?!\p{L})/iu; // "elf" is a creature in English
 const ONE = new Set(['a', 'one', 'ein', 'eine', 'eins']);
 const own = (map, k) => (Object.hasOwn(map, k) ? map[k] : undefined);
+const unitOf = k => own(SMALL, k) ?? (k === 'one' ? 1 : undefined);
 
 // fünfundzwanzig, zweihundert, dreitausendfünfhundert: German writes these as one word.
 function german(w) {
@@ -147,8 +148,8 @@ export function numbersIn(text) {
       if (ONE.has(t)) v = joined(i) && own(TIMES, tokens[i + 1].t) && tokens[i + 1].t.length > 3 ? 1 : undefined; // "one" alone is usually not a number
       if (v === undefined) continue;
       const second = (v > 12 && v < 21) && joined(i) && (own(TENS, tokens[i + 1].t) ?? (own(SMALL, tokens[i + 1].t) > 9 ? own(SMALL, tokens[i + 1].t) : undefined));
-      if (second) { v = v * 100 + second; i++; if (own(TENS, tokens[i].t) && joined(i) && own(SMALL, tokens[i + 1].t) < 10) v += own(SMALL, tokens[++i].t); values = [v]; found.push({ said: s.slice(tokens[first].at, tokens[i].end), values }); continue; } // a year said in two halves
-      if (own(TENS, t) && joined(i) && own(SMALL, tokens[i + 1].t) < 10) v += own(SMALL, tokens[++i].t);
+      if (second) { v = v * 100 + second; i++; if (own(TENS, tokens[i].t) && joined(i) && unitOf(tokens[i + 1].t) < 10) v += unitOf(tokens[++i].t); values = [v]; found.push({ said: s.slice(tokens[first].at, tokens[i].end), values }); continue; } // a year said in two halves
+      if (own(TENS, t) && joined(i) && unitOf(tokens[i + 1].t) < 10) v += unitOf(tokens[++i].t);
       values = [v];
     }
     while (joined(i) && own(TIMES, tokens[i + 1].t)) {
@@ -157,8 +158,8 @@ export function numbersIn(text) {
       values = values.map(v => (typeof v === 'number' ? Math.round(v * TIMES[unit] * 1e6) / 1e6 : v)); i++;
       const and = joined(i) && ['and', 'und'].includes(tokens[i + 1].t) && joined(i + 1) ? 1 : 0; const next = joined(i) && tokens[i + 1 + and]?.t;
       if (next && unit !== 'k' && TIMES[unit] <= 1000) { // two hundred and fifty
-        const add = own(TENS, next) ?? own(SMALL, next);
-        if (add) { i += 1 + and; const more = own(TENS, next) && joined(i) && own(SMALL, tokens[i + 1].t) < 10 ? own(SMALL, tokens[++i].t) : 0; values = values.map(v => v + add + more); }
+        const add = own(TENS, next) ?? unitOf(next);
+        if (add) { i += 1 + and; const more = own(TENS, next) && joined(i) && unitOf(tokens[i + 1].t) < 10 ? unitOf(tokens[++i].t) : 0; values = values.map(v => v + add + more); }
       }
     }
     found.push({ said: s.slice(tokens[first].at, tokens[i].end).replace(/[.,:]+$/, ''), values });
@@ -225,7 +226,7 @@ export function check(s, genome) {
 
 // ---------- the recording sheet ----------
 const md = v => squash(v).replace(/([\\|`*_<>[\]])/g, '\\$1');
-const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}${t % 1 > near ? `.${Math.round((t % 1) * 10)}` : ''}`;
+const clock = t => { const tenths = Math.round(t * 10), whole = Math.floor((tenths % 600) / 10), part = tenths % 10; return `${Math.floor(tenths / 600)}:${String(whole).padStart(2, '0')}${part ? `.${part}` : ''}`; };
 function sheetText(s, genome, notes) {
   const words = spokenWords(s.lines.map(l => l.say).join(' ')).length, uses = l => (l.uses === 'opinion' ? 'opinion' : l.uses.join(', ') || 'silent');
   const work = genome && isType('object', genome.work) ? genome.work : null;

@@ -132,7 +132,7 @@ function checkOne(c) {
     if (n.quote !== null) { need(squash(n.quote), `${at}.quote is empty. Use null when there is no quote.`); for (const q of longQuotes([n.quote])) need(false, `${at}.quote ${q}.`); }
     if (n.sourceDate !== null) need(realDay(`${n.sourceDate}-01-01`.slice(0, 10)), `${at}.sourceDate is ${n.sourceDate}, which is not a real date.`);
   });
-  for (const [at, text] of allText({ ...c, processNotes: [] })) for (const q of longQuotes(inMarks(text))) need(false, `${at} ${q}.`);
+  for (const [at, text] of allText({ ...c, processNotes: c.processNotes.map(({ quote, ...note }) => note) })) for (const q of longQuotes(inMarks(text))) need(false, `${at} ${q}.`);
   c.corrections.forEach((x, i) => need(realDay(x.date), `corrections[${i + 1}].date is ${x.date}, which is not a real date.`));
   if (c.processNotes.length && c.processNotes.every(n => n.readHow === 'search extract')) notes.push('every process note comes from a search extract. Open at least one page before you publish this.');
   return { problems, notes };
