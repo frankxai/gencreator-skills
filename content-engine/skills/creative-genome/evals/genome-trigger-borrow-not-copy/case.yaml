@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: genome-trigger-borrow-not-copy
+description: Should trigger creative-genome.
+tags: [trigger, should-trigger]
+runs: 1
+execution:
+  prompt: "here is a video by a teacher I admire. how is it built and which technique could I borrow without copying him"
+  max_turns: 6
+  allowed_tools: [Skill, Read]
+graders:
+  - name: skill-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?creative-genome"'

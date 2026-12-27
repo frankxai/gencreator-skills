@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: script-trigger-record-today
+description: Should trigger original-script.
+tags: [trigger, should-trigger]
+runs: 1
+execution:
+  prompt: "I want to record a one minute video today about how I repair violins. what do I say and what do I show, second by second"
+  max_turns: 6
+  allowed_tools: [Skill, Read]
+graders:
+  - name: skill-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?original-script"'

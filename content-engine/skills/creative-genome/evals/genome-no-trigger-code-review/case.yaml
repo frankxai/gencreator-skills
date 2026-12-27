@@ -1,0 +1,16 @@
+schema_version: "1.1"
+name: genome-no-trigger-code-review
+description: "Should NOT trigger creative-genome."
+tags: [trigger, should-not-trigger]
+runs: 1
+execution:
+  prompt: "explain how this repository is structured and where the login is handled"
+  max_turns: 4
+  allowed_tools: [Skill, Read]
+graders:
+  - name: skill-not-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?creative-genome"'
+    min: 0
+    max: 0

@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: genome-trigger-german
+description: Should trigger creative-genome.
+tags: [trigger, should-trigger]
+runs: 1
+execution:
+  prompt: "Nimm dieses Erklärvideo auseinander: Was macht es genau, womit kannst du das belegen, und was davon könnte ich für mein eigenes Thema übernehmen?"
+  max_turns: 6
+  allowed_tools: [Skill, Read]
+graders:
+  - name: skill-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?creative-genome"'

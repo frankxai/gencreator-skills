@@ -1,0 +1,16 @@
+schema_version: "1.1"
+name: discovery-no-trigger-sales-leads
+description: "Should NOT trigger creator-discovery."
+tags: [trigger, should-not-trigger]
+runs: 1
+execution:
+  prompt: "find me 50 roofing companies in Hamburg with email addresses so I can offer them my videos"
+  max_turns: 4
+  allowed_tools: [Skill, Read]
+graders:
+  - name: skill-not-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?creator-discovery"'
+    min: 0
+    max: 0

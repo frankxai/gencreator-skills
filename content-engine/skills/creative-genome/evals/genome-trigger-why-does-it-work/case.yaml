@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: genome-trigger-why-does-it-work
+description: Should trigger creative-genome.
+tags: [trigger, should-trigger]
+runs: 1
+execution:
+  prompt: "I keep going back to The Evolution of Trust. Take it apart for me, what does it actually do that I could use for my own topic?"
+  max_turns: 6
+  allowed_tools: [Skill, Read]
+graders:
+  - name: skill-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?creative-genome"'
