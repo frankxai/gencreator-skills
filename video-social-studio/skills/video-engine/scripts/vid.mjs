@@ -8,12 +8,13 @@ import path from 'node:path';
 import https from 'node:https';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { assemble } from './assemble.mjs';
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
 const flag = (n, d) => { const i = argv.indexOf(`--${n}`); return i < 0 ? d : argv[i + 1]; };
 const has = n => argv.includes(`--${n}`);
-const VALUE_FLAGS = new Set(['from', 'to', 'out', 'db', 'min', 'pad', 'aspect', 'mode', 'x', 'model', 'lang', 'srt', 'style', 'position', 'lufs', 'preset', 'count', 'max-len', 'snap', 'wrap']);
+const VALUE_FLAGS = new Set(['from', 'to', 'out', 'db', 'min', 'pad', 'aspect', 'mode', 'x', 'model', 'lang', 'srt', 'style', 'position', 'lufs', 'preset', 'count', 'max-len', 'snap', 'wrap', 'footage', 'channel']);
 const positional = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && !VALUE_FLAGS.has((all[i - 1] || '').replace(/^--/, '')));
 const DRY = has('dry-run');
 const CACHE = process.env.VSS_CACHE || path.join(os.homedir(), '.cache', 'video-social-studio');
@@ -48,8 +49,10 @@ const need = (v, what) => v || die(`missing ${what}. See references/contract.md 
 const needFile = f => { need(f, 'input file'); if (!fs.existsSync(f)) die(`can't find ${f}. Check the name and folder, or drag the file into the chat.`); return f; };
 const quote = a => (/[\s"'()]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a);
 
-function run(bin, args, { capture = false } = {}) {
-  console.error(`$ ${bin} ${args.map(quote).join(' ')}`);
+const show = (bin, args) => console.error(`$ ${bin} ${args.map(quote).join(' ')}`);
+
+function run(bin, args, { capture = false, quiet = false } = {}) {
+  if (!quiet) show(bin, args);
   if (DRY && !capture) return { status: 0, stdout: '', stderr: '' };
   const r = spawnSync(bin, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (r.error) die(r.error.code === 'ENOENT' ? `${bin} not found. Run: node vid.mjs doctor` : r.error.message);
@@ -71,7 +74,9 @@ function safeOut(input, out) {
 
 export function probe(file) {
   if (!fs.existsSync(file)) die(`no such file: ${file}`);
-  const r = run('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', file], { capture: true });
+  // In a photo's name ffmpeg reads % as a counter unless told otherwise.
+  const plain = /%/.test(file) && /\.(jpe?g|png|webp|tiff?|bmp)$/i.test(file) ? ['-f', 'image2', '-pattern_type', 'none'] : [];
+  const r = run('ffprobe', ['-v', 'error', ...plain, '-print_format', 'json', '-show_streams', '-show_format', file], { capture: true });
   if (r.status !== 0) die(`ffprobe could not read ${file}`);
   const j = JSON.parse(r.stdout);
   const v = j.streams.find(s => s.codec_type === 'video');
@@ -82,7 +87,7 @@ export function probe(file) {
   return {
     file, duration: Number(j.format.duration), sizeMB: +(Number(j.format.size) / 1048576).toFixed(1),
     width: swap ? v?.height : v?.width, height: swap ? v?.width : v?.height,
-    fps: d ? +(n / d).toFixed(2) : null, videoCodec: v?.codec_name, audioCodec: a?.codec_name, hasAudio: !!a, rotation,
+    fps: d ? +(n / d).toFixed(2) : null, videoCodec: v?.codec_name, audioCodec: a?.codec_name, hasAudio: !!a, rotation, transfer: v?.color_transfer, pixels: v?.pix_fmt, format: j.format.format_name,
   };
 }
 
@@ -479,6 +484,25 @@ const commands = {
     const tidy = tidySrt(fs.readFileSync(srt, 'utf8'), video ? probe(video).duration : Infinity, Number(flag('wrap', '32')));
     if (!DRY) fs.writeFileSync(out, tidy);
     console.log(JSON.stringify({ out, cues: tidy.split('\n\n').length }));
+  },
+
+  // Builds a video from a shot list. The rules and the layout live in assemble.mjs.
+  assemble() {
+    // Read strictly: a mistyped --channel must stop the run, not switch the check off.
+    const o = {}, files = [];
+    for (let i = 1; i < argv.length; i++) {
+      const a = argv[i], k = a.slice(2);
+      if (!a.startsWith('--')) files.push(a);
+      else if (['dry-run', 'overwrite'].includes(k)) o[k] = true;
+      else if (!['footage', 'out', 'channel'].includes(k)) die(`unknown option ${a}. Write a space between an option and its value, such as --channel instagram.`, 2);
+      else if (!argv[i + 1]?.trim() || argv[i + 1].startsWith('--')) die(`${a} needs a value`, 2);
+      else o[k] = argv[++i];
+    }
+    if (files.length !== 1) die('assemble takes one shot list. See references/assemble.md for usage.', 2);
+    return assemble({
+      editFile: needFile(files[0]), footageFile: needFile(need(o.footage, '--footage')), out: need(o.out || (DRY && 'dry-run-output.mp4'), '--out'),
+      channel: o.channel?.trim(), dry: DRY, overwrite: !!o.overwrite, run, show, probe, die,
+    });
   },
 
   transcript() {

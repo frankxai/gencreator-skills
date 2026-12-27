@@ -1,0 +1,16 @@
+schema_version: "1.1"
+name: job-no-trigger-podcast
+description: "Should NOT trigger job-story."
+tags: [trigger, should-not-trigger]
+runs: 1
+execution:
+  prompt: "find the best moments in my one hour podcast and make shorts"
+  max_turns: 4
+  allowed_tools: [Skill, Read]
+graders:
+  - name: skill-not-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?job-story"'
+    min: 0
+    max: 0

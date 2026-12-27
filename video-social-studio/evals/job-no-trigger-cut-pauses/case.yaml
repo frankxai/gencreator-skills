@@ -1,0 +1,16 @@
+schema_version: "1.1"
+name: job-no-trigger-cut-pauses
+description: "Should NOT trigger job-story."
+tags: [trigger, should-not-trigger]
+runs: 1
+execution:
+  prompt: "cut the pauses out of my talking video interview.mp4"
+  max_turns: 4
+  allowed_tools: [Skill, Read]
+graders:
+  - name: skill-not-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?job-story"'
+    min: 0
+    max: 0
