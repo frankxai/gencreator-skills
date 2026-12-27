@@ -125,6 +125,9 @@ function german(w) {
   return unit && unit < 10 && ten ? ten + unit : undefined;
 }
 
+// A narrow no-break space can group digits (50 000). Keep it only between digits, where squash would turn it into an ordinary space and split one number in two.
+const numberText = v => String(v ?? '').normalize('NFC').replace(/\p{Cf}/gu, '').replace(/(?<!\d)\u202f|\u202f(?!\d)/g, ' ').replace(/[^\S\u202f]+/g, ' ').trim();
+
 // Every way a written number can be meant: 1.234 is a decimal in English and a thousand in German.
 function readings(raw) {
   const n = raw.replace(/[.,:'’\u202f]+$/, ''); if (n.includes(':')) return [n];
@@ -136,8 +139,9 @@ function readings(raw) {
 }
 
 export function numbersIn(text) {
-  const tokens = [...squash(text).toLowerCase().matchAll(/(?<![\p{L}\d])\d[\d.,:'’\u202f]*|\p{L}+/gu)].map(m => ({ t: m[0], at: m.index, end: m.index + m[0].length }));
-  const s = squash(text).toLowerCase(); const found = [];
+  const s = numberText(text).toLowerCase();
+  const tokens = [...s.matchAll(/(?<![\p{L}\d])\d[\d.,:'’\u202f]*|\p{L}+/gu)].map(m => ({ t: m[0], at: m.index, end: m.index + m[0].length }));
+  const found = [];
   const joined = i => i + 1 < tokens.length && /^[\s-]?$/.test(s.slice(tokens[i].end, tokens[i + 1].at));
   for (let i = 0; i < tokens.length; i++) {
     const { t } = tokens[i]; const first = i; let values;
