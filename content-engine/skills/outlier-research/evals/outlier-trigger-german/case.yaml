@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: outlier-trigger-german
+description: Should trigger outlier-research.
+tags: [trigger, should-trigger]
+runs: 1
+execution:
+  prompt: "Welche Reels von anderen Malerbetrieben laufen ungewöhnlich gut und warum? Ich will daraus eigene Videos machen"
+  max_turns: 6
+  allowed_tools: [Skill, Read]
+graders:
+  - name: skill-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?outlier-research"'

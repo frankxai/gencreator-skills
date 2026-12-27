@@ -1,0 +1,16 @@
+schema_version: "1.1"
+name: outlier-no-trigger-spreadsheet-outliers
+description: "Should NOT trigger outlier-research."
+tags: [trigger, should-not-trigger]
+runs: 1
+execution:
+  prompt: "find the statistical outliers in this column of sensor temperatures"
+  max_turns: 4
+  allowed_tools: [Skill, Read]
+graders:
+  - name: skill-not-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?outlier-research"'
+    min: 0
+    max: 0
