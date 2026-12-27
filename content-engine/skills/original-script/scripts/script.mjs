@@ -102,8 +102,8 @@ function report(o, name, { problems, notes, done }) {
 }
 
 // ---------- numbers, in digits and in English or German words ----------
-const SMALL = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, dozen: 12,
-  zwei: 2, zwo: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwölf: 12, dreizehn: 13, vierzehn: 14, fünfzehn: 15, sechzehn: 16, siebzehn: 17, achtzehn: 18, neunzehn: 19, dutzend: 12 };
+const SMALL = { zero: 0, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, dozen: 12,
+  null: 0, zwei: 2, zwo: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwölf: 12, dreizehn: 13, vierzehn: 14, fünfzehn: 15, sechzehn: 16, siebzehn: 17, achtzehn: 18, neunzehn: 19, dutzend: 12 };
 const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, zwanzig: 20, dreißig: 30, dreissig: 30, vierzig: 40, fünfzig: 50, sechzig: 60, siebzig: 70, achtzig: 80, neunzig: 90 };
 const TIMES = { hundred: 100, hundert: 100, thousand: 1e3, tausend: 1e3, k: 1e3, tsd: 1e3, million: 1e6, millions: 1e6, millionen: 1e6, mio: 1e6, m: 1e6, billion: 1e9, milliarde: 1e9, milliarden: 1e9, bn: 1e9, b: 1e9, mrd: 1e9 };
 const AGAIN = { twice: 2, thrice: 3, zweimal: 2, dreimal: 3, viermal: 4 };
@@ -175,7 +175,7 @@ export function numbersIn(text) {
 // ---------- the rules of original-script.v1 ----------
 const SCHEMA = JSON.parse(fs.readFileSync(new URL('../references/original-script.schema.json', import.meta.url), 'utf8'));
 const near = 1e-6;
-const plainWords = s => (NO_SPACES.test(s) ? segment(squash(s).toLowerCase()) : squash(s).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []);
+const plainWords = s => squash(s).toLowerCase().split(' ').flatMap(w => (NO_SPACES.test(w) ? segment(w) : w.match(/[\p{L}\p{N}]+/gu) || []));
 const isOneSentence = s => sentences(s) === 1;
 
 function readGenome(file) {
