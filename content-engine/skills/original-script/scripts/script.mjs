@@ -205,8 +205,10 @@ export function check(s, genome) {
     const count = spokenWords(l.say).length, fits = Math.floor(l.seconds * WORDS_PER_SECOND + near);
     need(count <= fits, `${at} has ${count} words for ${l.seconds} s. At ${WORDS_PER_SECOND} words a second ${fits} fit. Cut ${count - fits} or give it ${Math.ceil(count / WORDS_PER_SECOND * 10) / 10} s.`);
     // What it is about and what the viewer should do are the person's own words too.
+    // An opinion-only line names no material, so it may not say a number at all.
+    const opinionOnly = l.uses === 'opinion';
     const known = new Set([...ids.map(id => material.get(id) ?? ''), s.own.subject, s.own.viewerDoes].flatMap(x => numbersIn(x).flatMap(n => n.values)));
-    for (const n of numbersIn(l.say)) need(n.values.some(v => known.has(v)), l.uses === 'opinion' ? `${at} is an opinion but says the number "${n.said}". A number is a fact: name the material it comes from.` : `${at} says "${n.said}", which is not in the material it names. Ask the person, correct it, or name the right material.`);
+    for (const n of numbersIn(l.say)) need(!opinionOnly && n.values.some(v => known.has(v)), opinionOnly ? `${at} is an opinion but says the number "${n.said}". A number is a fact: name the material it comes from.` : `${at} says "${n.said}", which is not in the material it names. Ask the person, correct it, or name the right material.`);
   });
   need(end <= s.own.seconds + near, `the lines end at ${Math.round(end * 100) / 100} s, but the whole is ${s.own.seconds} s. Cut a line or change own.seconds.`);
   for (const k of ['borrowed', 'changed', 'mine']) need(isOneSentence(s[k]), `${k} is more than one sentence. Keep one.`);

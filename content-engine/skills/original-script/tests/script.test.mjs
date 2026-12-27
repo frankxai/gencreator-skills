@@ -56,6 +56,14 @@ test('a line may rest on a fact and be partly an opinion, but its numbers still 
   assert.match(check(one('It weighs 9 kilos and I love it.', ['m1', 'opinion'])).problems.join(), /"9"/);
 });
 
+test('an opinion-only line has no number, even from the subject or what the viewer does', () => {
+  const subject = one('I think 5 tools are best.', 'opinion'); subject.own.subject = 'Reviewing 5 tools.';
+  assert.match(check(subject).problems.join('\n'), /is an opinion but says the number "5"/);
+  const viewer = one('Time the first 2 minutes.', 'opinion'); viewer.own.viewerDoes = 'Time the first 2 minutes of a film.';
+  assert.match(check(viewer).problems.join('\n'), /is an opinion but says the number "2"/);
+  assert.deepEqual(check(one('It weighs 9 kilos and I love it.', ['m1', 'opinion'], 'It weighs 9 kilos.')).problems, []);
+});
+
 test('numbers in the subject and in what the viewer does are the person\'s own', () => {
   const s = one('Time the first 2 minutes.', ['m1']);
   s.own.viewerDoes = 'Time the first 2 minutes of a film.';
