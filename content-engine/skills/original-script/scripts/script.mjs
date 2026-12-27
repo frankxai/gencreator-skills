@@ -152,16 +152,21 @@ export function numbersIn(text) {
       if (own(TENS, t) && joined(i) && unitOf(tokens[i + 1].t) < 10) v += unitOf(tokens[++i].t);
       values = [v];
     }
+    let total = null; // thousands and above wait here; the lower group after a big multiplier is added to them at the end
     while (joined(i) && own(TIMES, tokens[i + 1].t)) {
-      const attached = tokens[i].end === tokens[i + 1].at, unit = tokens[i + 1].t;
+      const attached = tokens[i].end === tokens[i + 1].at, unit = tokens[i + 1].t, scale = TIMES[unit];
       if (!attached && unit.length < 3 && unit !== 'k') break; // "5 m" is a length
-      values = values.map(v => (typeof v === 'number' ? Math.round(v * TIMES[unit] * 1e6) / 1e6 : v)); i++;
+      const scaled = values.map(v => (typeof v === 'number' ? Math.round(v * scale * 1e6) / 1e6 : v));
+      if (scale < 1000) values = scaled; // two thousand five hundred: hundred scales the five, not the 2000
+      else { total = total ? total.map((h, k) => (typeof h === 'number' && typeof scaled[k] === 'number' ? h + scaled[k] : scaled[k])) : scaled; values = values.map(() => 0); }
+      i++;
       const and = joined(i) && ['and', 'und'].includes(tokens[i + 1].t) && joined(i + 1) ? 1 : 0; const next = joined(i) && tokens[i + 1 + and]?.t;
-      if (next && unit !== 'k' && TIMES[unit] <= 1000) { // two hundred and fifty
+      if (next && unit !== 'k' && scale <= 1000) { // two hundred and fifty
         const add = own(TENS, next) ?? unitOf(next);
-        if (add) { i += 1 + and; const more = own(TENS, next) && joined(i) && unitOf(tokens[i + 1].t) < 10 ? unitOf(tokens[++i].t) : 0; values = values.map(v => v + add + more); }
+        if (add) { i += 1 + and; const more = own(TENS, next) && joined(i) && unitOf(tokens[i + 1].t) < 10 ? unitOf(tokens[++i].t) : 0; values = values.map(v => (typeof v === 'number' ? v + add + more : v)); }
       }
     }
+    if (total) values = values.map((v, k) => (typeof total[k] === 'number' && typeof v === 'number' ? total[k] + v : total[k]));
     found.push({ said: s.slice(tokens[first].at, tokens[i].end).replace(/[.,:]+$/, ''), values });
   }
   return found;
