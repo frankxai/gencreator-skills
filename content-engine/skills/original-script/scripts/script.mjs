@@ -169,6 +169,7 @@ export function numbersIn(text) {
       if (next && unit !== 'k') { // two hundred and fifty; two million five hundred thousand: keep reading the lower group after a big multiplier too
         const add = own(TENS, next) ?? unitOf(next);
         if (add) { i += 1 + and; const more = own(TENS, next) && joined(i) && unitOf(tokens[i + 1].t) < 10 ? unitOf(tokens[++i].t) : 0; values = values.map(v => (typeof v === 'number' ? v + add + more : v)); }
+        else if (/^\d/.test(next)) { i += 1 + and; const digits = readings(next); values = values.map((v, k) => (typeof v === 'number' && typeof digits[k] === 'number' ? v + digits[k] : v)); } // 2 million 500 thousand: digits open the next lower group
       }
     }
     if (total) values = values.map((v, k) => (typeof total[k] === 'number' && typeof v === 'number' ? total[k] + v : total[k]));
