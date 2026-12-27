@@ -1,0 +1,31 @@
+{
+  "schema": "original-script.v1",
+  "from": { "genome": "evolution-of-trust", "move": "meet-it-before-the-name" },
+  "own": {
+    "subject": "How our outlier-research skill scores a post",
+    "material": [
+      { "id": "m1", "text": "Two posts to compare, as in the skill's own text: one has 50,000 views on an account that usually gets 80,000." },
+      { "id": "m2", "text": "In the example file that ships with the skill, one post has 9,800 views. The median of the 11 posts before it is 2,100. The script gives it a score of 4.7." },
+      { "id": "m3", "text": "The script takes the 10 to 20 earlier posts of the same account and format, finds the middle value and divides by it." },
+      { "id": "m4", "text": "With fewer than ten earlier posts there is no score. So a first score needs eleven posts." },
+      { "id": "m5", "text": "A high score means the post beat its own account's normal result. It does not prove why. The skill tells you to watch the post." },
+      { "id": "m6", "text": "All these numbers are made-up examples. No real account is behind them." }
+    ],
+    "viewerDoes": "work out what is normal on their own account before they judge a post",
+    "seconds": 50
+  },
+  "title": "Which post did better?",
+  "lines": [
+    { "at": 0, "seconds": 5.5, "say": "Two posts. One got 50,000 views. The other got 9,800. Which did better?", "show": "Two paper cards on a table, side by side. Each has only its view count. A small label says: made-up example numbers.", "uses": ["m1", "m2", "m6"] },
+    { "at": 5.5, "seconds": 3, "say": "", "show": "The two cards, nothing else. A hand waits between them, so the viewer can choose.", "uses": [] },
+    { "at": 8.5, "seconds": 7, "say": "Now see what each account usually gets. 80,000 on the left. 2,100 on the right.", "show": "A second card slides in under each: 80,000 under the left one, 2,100 under the right one.", "uses": ["m1", "m2"] },
+    { "at": 15.5, "seconds": 7, "say": "So the small number is the big result. It did 4.7 times its normal.", "show": "The hand pushes the left card down below a ruler line and lifts the right card high above it.", "uses": ["m2"] },
+    { "at": 22.5, "seconds": 8.5, "say": "That has a name: an outlier. Take the earlier posts, find the middle one, and divide by it.", "show": "Screen recording: the script runs on the example file and prints the score 4.7.", "uses": ["m2", "m3"] },
+    { "at": 31, "seconds": 5.5, "say": "With fewer than ten earlier posts, our script gives no score.", "show": "Screen recording: the same output, stopped on the count of posts with too few before them.", "uses": ["m4"] },
+    { "at": 36.5, "seconds": 7, "say": "And it never tells you why. For that, you still have to watch the post.", "show": "The right card alone. The hand turns it over; the back is empty.", "uses": ["m5"] },
+    { "at": 43.5, "seconds": 6.5, "say": "So before you judge your next post, line up your last eleven.", "show": "A phone with the person's own posts page. A finger counts down the row.", "uses": ["m4"] }
+  ],
+  "borrowed": "The viewer judges two cases before anyone names or explains the rule.",
+  "changed": "It is a short video with paper cards and a pause to choose, where the other work is a game with opponents.",
+  "mine": "The rule, the example file and the running script are our own and are shown on screen."
+}

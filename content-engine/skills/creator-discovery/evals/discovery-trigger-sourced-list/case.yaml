@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: discovery-trigger-sourced-list
+description: Should trigger creator-discovery.
+tags: [trigger, should-trigger]
+runs: 1
+execution:
+  prompt: "put together a sourced list of people who build playable explanations on the web, how they work and what of theirs I may reuse"
+  max_turns: 6
+  allowed_tools: [Skill, Read]
+graders:
+  - name: skill-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?creator-discovery"'

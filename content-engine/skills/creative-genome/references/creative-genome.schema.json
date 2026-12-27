@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gencreator.ai/schemas/creative-genome.v1.json",
+  "title": "creative-genome.v1",
+  "description": "What one finished work does, with evidence first and interpretation after it. The descriptions here are also the advice that genome.mjs check prints.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "readAt", "work", "evidence", "result", "moves", "reading", "against", "notMeasured", "rights", "corrections"],
+  "properties": {
+    "schema": { "const": "creative-genome.v1", "description": "Write \"creative-genome.v1\"." },
+    "id": { "$ref": "#/$defs/slug" },
+    "readAt": { "$ref": "#/$defs/moment" },
+    "work": {
+      "type": "object",
+      "description": "The work itself: title, creator, creatorSlug, collaborators, year, kind, url, licence.",
+      "additionalProperties": false,
+      "required": ["title", "creator", "creatorSlug", "collaborators", "year", "kind", "url", "licence"],
+      "properties": {
+        "title": { "$ref": "#/$defs/text" },
+        "creator": { "$ref": "#/$defs/text" },
+        "creatorSlug": { "$ref": "#/$defs/slug" },
+        "collaborators": { "type": "array", "maxItems": 100, "description": "List the names given on the work with what they did. Use [] when none are named.", "items": { "$ref": "#/$defs/text" } },
+        "year": { "type": ["integer", "null"], "minimum": 0, "maximum": 9999, "description": "Write the year as a number, or null when the work does not say." },
+        "kind": { "$ref": "#/$defs/text", "description": "Say what it is, such as \"playable explanation\" or \"short video\"." },
+        "url": { "$ref": "#/$defs/link" },
+        "licence": { "$ref": "#/$defs/text", "description": "Copy the licence named on the work, or write \"not stated\"." }
+      }
+    },
+    "evidence": {
+      "type": "array", "minItems": 1, "maxItems": 200,
+      "description": "Write down what you measured, saw or quoted before you interpret anything. At least one item.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "claim", "source", "locator", "readAt"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "kind": { "enum": ["measured", "observed", "quoted"], "description": "Use measured (counted or timed), observed (seen or heard) or quoted (their words)." },
+          "claim": { "$ref": "#/$defs/text", "description": "Say what is there, not why it works. In a quoted item, put their words in quotation marks." },
+          "source": { "type": ["string", "null"], "maxLength": 2000, "description": "Give the address or file you read. Only an observed item may have null." },
+          "locator": { "type": ["string", "null"], "maxLength": 2000, "description": "Say where in the source: line, page, or time such as 0:12 to 0:18. Only an observed item may have null." },
+          "readAt": { "$ref": "#/$defs/moment" }
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "description": "How the work did against its own account. Copy it from an outlier.v1 record, or use status not_measured.",
+      "additionalProperties": false,
+      "required": ["measure", "value", "median", "score", "compared", "status", "source"],
+      "properties": {
+        "measure": { "type": ["string", "null"], "maxLength": 2000, "description": "Name what was counted, such as \"views\", or null." },
+        "value": { "type": ["integer", "null"], "minimum": 0, "description": "A whole number, or null when unknown. Never estimate it." },
+        "median": { "type": ["number", "null"], "minimum": 0, "description": "The median from the outlier.v1 record, or null." },
+        "score": { "type": ["number", "null"], "minimum": 0, "description": "The score from the outlier.v1 record, or null." },
+        "compared": { "type": ["integer", "null"], "minimum": 0, "description": "How many earlier posts it was compared with, or null." },
+        "status": { "enum": ["scored", "too_few", "not_measured"], "description": "Use scored, too_few or not_measured." },
+        "source": { "type": ["string", "null"], "maxLength": 2000, "description": "Say which file or page the number comes from, or null." }
+      }
+    },
+    "moves": {
+      "type": "array", "minItems": 1, "maxItems": 3,
+      "description": "Name one to three moves someone else could use. More than three means they are not sorted yet.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "layer", "does", "how", "evidence", "support", "breaks"],
+        "properties": {
+          "id": { "$ref": "#/$defs/slug" },
+          "name": { "$ref": "#/$defs/text" },
+          "layer": { "enum": ["story", "picture", "edit", "sound", "play", "teaching"], "description": "Use one of story, picture, edit, sound, play, teaching." },
+          "does": { "$ref": "#/$defs/text", "description": "Say what it does to the person watching or playing." },
+          "how": { "type": "array", "minItems": 1, "maxItems": 20, "description": "List the steps someone would follow to do it with their own subject.", "items": { "$ref": "#/$defs/text" } },
+          "evidence": { "type": "array", "minItems": 1, "maxItems": 200, "description": "Name at least one evidence id, such as [\"e1\"].", "items": { "$ref": "#/$defs/id" } },
+          "support": { "enum": ["seen in one work", "seen in several works", "creator states it"], "description": "Use \"seen in one work\", \"seen in several works\" or \"creator states it\"." },
+          "breaks": { "$ref": "#/$defs/text", "description": "Say when this move fails." }
+        }
+      }
+    },
+    "reading": { "$ref": "#/$defs/text", "description": "One sentence that starts with \"Reading: \". It is an interpretation, never a measurement." },
+    "against": { "type": "array", "minItems": 1, "maxItems": 50, "description": "Write at least one other explanation for the same facts.", "items": { "$ref": "#/$defs/text" } },
+    "notMeasured": { "type": "array", "maxItems": 100, "description": "List what you did not measure or could not see. Use [] only when nothing is missing.", "items": { "$ref": "#/$defs/text" } },
+    "rights": {
+      "type": "object",
+      "description": "Say what may and may not be used.",
+      "additionalProperties": false,
+      "required": ["mayUse", "mayNotUse"],
+      "properties": {
+        "mayUse": { "$ref": "#/$defs/text", "description": "Say what the licence lets others use." },
+        "mayNotUse": { "$ref": "#/$defs/text", "description": "Say what must not be taken: wording, footage, music, marks, or parts under another licence." }
+      }
+    },
+    "corrections": {
+      "type": "array", "maxItems": 200, "description": "List dated corrections, or [].",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["date", "was", "now"],
+        "properties": { "date": { "$ref": "#/$defs/day" }, "was": { "$ref": "#/$defs/text" }, "now": { "$ref": "#/$defs/text" } }
+      }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "maxLength": 2000, "description": "Write plain text, at most 2000 characters." },
+    "slug": { "type": "string", "maxLength": 100, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Use small letters, digits and single hyphens, such as \"ten-print\"." },
+    "id": { "type": "string", "maxLength": 100, "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$", "description": "Use a short id such as \"e1\"." },
+    "link": { "type": "string", "maxLength": 2000, "pattern": "^https?://[^\\s<>|`\"]+$", "description": "Give a full web address that starts with https://." },
+    "day": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "Write the date as 2026-12-26." },
+    "moment": { "type": "string", "maxLength": 40, "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2}))?$", "description": "Write a date such as 2026-12-26, or a time with its zone such as 2026-12-26T03:40:00Z." }
+  }
+}

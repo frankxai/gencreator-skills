@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gencreator.ai/schemas/creator.v1.json",
+  "title": "creator.v1",
+  "description": "What public sources say about one creator and their work. No contact details, no counts, no score. The descriptions here are also the advice that creator.mjs check prints.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["slug", "name", "handle", "pronouns", "disciplines", "stage", "oneLine", "activeSince", "officialLinks", "works", "processNotes", "collaborators", "openMaterial", "limits", "corrections"],
+  "properties": {
+    "slug": { "type": "string", "maxLength": 100, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Use small letters, digits and single hyphens, such as \"nicky-case\"." },
+    "name": { "$ref": "#/$defs/text", "description": "Write the name the person uses for their work." },
+    "handle": { "type": ["string", "null"], "maxLength": 200, "description": "The name they use on their main platform, or null." },
+    "pronouns": { "type": ["string", "null"], "maxLength": 200, "description": "Only what the person states about themselves. Otherwise null. Never guess from a name or a picture." },
+    "disciplines": { "type": "array", "minItems": 1, "maxItems": 20, "description": "Name at least one field they work in.", "items": { "$ref": "#/$defs/text" } },
+    "stage": { "enum": ["established", "emerging"], "description": "Use established or emerging. The rule is in where-to-look.md." },
+    "oneLine": { "$ref": "#/$defs/text", "description": "One sentence that says what they make. No praise." },
+    "activeSince": {
+      "type": "object",
+      "description": "Give the year of the first public work you can show and its source, or null for both.",
+      "additionalProperties": false,
+      "required": ["year", "source"],
+      "properties": {
+        "year": { "type": ["integer", "null"], "minimum": 0, "maximum": 9999, "description": "Write the year as a number, or null." },
+        "source": { "type": ["string", "null"], "maxLength": 2000, "description": "Give the web address that shows the year, or null." }
+      }
+    },
+    "officialLinks": {
+      "type": "array", "minItems": 1, "maxItems": 20, "description": "Give at least one page the creator runs.",
+      "items": { "type": "object", "additionalProperties": false, "required": ["label", "url"], "properties": { "label": { "$ref": "#/$defs/text" }, "url": { "$ref": "#/$defs/link" } } }
+    },
+    "works": {
+      "type": "array", "minItems": 1, "maxItems": 100, "description": "Give at least one finished work.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "year", "what", "url", "licence", "source"],
+        "properties": {
+          "title": { "$ref": "#/$defs/text" },
+          "year": { "type": ["integer", "null"], "minimum": 0, "maximum": 9999, "description": "Write the year as a number, or null when no source says it." },
+          "what": { "$ref": "#/$defs/text", "description": "Say what it is in one line." },
+          "url": { "$ref": "#/$defs/link" },
+          "licence": { "$ref": "#/$defs/text", "description": "Copy the licence named on the work, or write \"not stated\"." },
+          "source": { "$ref": "#/$defs/link", "description": "Give the web address where you read this." }
+        }
+      }
+    },
+    "processNotes": {
+      "type": "array", "maxItems": 100, "description": "Say how they work, each with its source. Use [] when you found nothing.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["claim", "quote", "source", "sourceDate", "readHow"],
+        "properties": {
+          "claim": { "$ref": "#/$defs/text", "description": "Say it in your own words." },
+          "quote": { "type": ["string", "null"], "maxLength": 2000, "description": "Their exact words, at most 25, or null." },
+          "source": { "$ref": "#/$defs/link", "description": "Give the web address where you read this." },
+          "sourceDate": { "type": ["string", "null"], "maxLength": 10, "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$", "description": "The date on the source: 2017, 2017-09 or 2017-09-20. Use null when it has none." },
+          "readHow": { "enum": ["file", "search extract"], "description": "Use \"file\" when you opened the page or file itself, \"search extract\" when you only saw a search result." }
+        }
+      }
+    },
+    "collaborators": {
+      "type": "array", "maxItems": 100, "description": "Name the people credited, or use [].",
+      "items": { "type": "object", "additionalProperties": false, "required": ["name", "role", "source"], "properties": { "name": { "$ref": "#/$defs/text" }, "role": { "$ref": "#/$defs/text" }, "source": { "$ref": "#/$defs/link", "description": "Give the web address where you read this." } } }
+    },
+    "openMaterial": { "$ref": "#/$defs/text", "description": "Say what others may open, study or reuse and under which licence, or write \"none found\"." },
+    "limits": { "$ref": "#/$defs/text", "description": "Say what you could not confirm, what you left out and why. Every record has limits." },
+    "corrections": {
+      "type": "array", "maxItems": 200, "description": "List dated corrections, or [].",
+      "items": { "type": "object", "additionalProperties": false, "required": ["date", "was", "now"], "properties": { "date": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "Write the date as 2026-12-26." }, "was": { "$ref": "#/$defs/text" }, "now": { "$ref": "#/$defs/text" } } }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "maxLength": 2000, "description": "Write plain text, at most 2000 characters." },
+    "link": { "type": "string", "maxLength": 2000, "pattern": "^https?://[^\\s<>|`\"]+$", "description": "Give a full web address that starts with https://." }
+  }
+}

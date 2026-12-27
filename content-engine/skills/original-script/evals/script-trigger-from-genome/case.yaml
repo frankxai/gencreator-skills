@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: script-trigger-from-genome
+description: Should trigger original-script.
+tags: [trigger, should-trigger]
+runs: 1
+execution:
+  prompt: "I have the creative-genome file for that game. write me a 45 second script about my bakery that uses its first move, I will tell you what happened"
+  max_turns: 6
+  allowed_tools: [Skill, Read]
+graders:
+  - name: skill-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?original-script"'
