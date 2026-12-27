@@ -129,12 +129,13 @@ function german(w) {
 const numberText = v => String(v ?? '').normalize('NFC').replace(/\p{Cf}/gu, '').replace(/(?<!\d)\u202f|\u202f(?!\d)/g, ' ').replace(/[^\S\u202f]+/g, ' ').trim();
 
 // Every way a written number can be meant: 1.234 is a decimal in English and a thousand in German.
+// A decimal reading may not reuse a separator the same number already groups with: 1,000,000 is a million, not a thousand.
 function readings(raw) {
   const n = raw.replace(/[.,:'’\u202f]+$/, ''); if (n.includes(':')) return [n];
   const out = [];
   if (/^\d+$/.test(n)) out.push(Number(n));
   if (/^\d{1,3}([.,'’\u202f])\d{3}(\1\d{3})*$/.test(n)) out.push(Number(n.replace(/\D/g, '')));
-  const d = n.match(/^(\d{1,3}(?:[.,'’\u202f]\d{3})+|\d+)[.,](\d+)$/); if (d) out.push(Number(`${d[1].replace(/\D/g, '')}.${d[2]}`));
+  const d = n.match(/^(\d{1,3}(?:[.,'’\u202f]\d{3})+|\d+)([.,])(\d+)$/); if (d && !d[1].includes(d[2])) out.push(Number(`${d[1].replace(/\D/g, '')}.${d[3]}`));
   return out.length ? out : [n];
 }
 
