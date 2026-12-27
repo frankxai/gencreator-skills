@@ -161,7 +161,7 @@ export function numbersIn(text) {
       else { total = total ? total.map((h, k) => (typeof h === 'number' && typeof scaled[k] === 'number' ? h + scaled[k] : scaled[k])) : scaled; values = values.map(() => 0); }
       i++;
       const and = joined(i) && ['and', 'und'].includes(tokens[i + 1].t) && joined(i + 1) ? 1 : 0; const next = joined(i) && tokens[i + 1 + and]?.t;
-      if (next && unit !== 'k' && scale <= 1000) { // two hundred and fifty
+      if (next && unit !== 'k') { // two hundred and fifty; two million five hundred thousand: keep reading the lower group after a big multiplier too
         const add = own(TENS, next) ?? unitOf(next);
         if (add) { i += 1 + and; const more = own(TENS, next) && joined(i) && unitOf(tokens[i + 1].t) < 10 ? unitOf(tokens[++i].t) : 0; values = values.map(v => (typeof v === 'number' ? v + add + more : v)); }
       }
